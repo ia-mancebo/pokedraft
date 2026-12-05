@@ -61,6 +61,7 @@ const S = {
   typeById: new Map(),
   masterEntries: [],
   league: null,
+  recommendedMaxParticipants: null,
   token: null,
   entries: [],
   participants: [],
@@ -269,17 +270,54 @@ function settings() {
       budget: S.league.budget,
       minSpend: S.league.minSpend,
       maxParticipants: S.league.maxParticipants,
+      recommendedMaxParticipants: S.recommendedMaxParticipants,
     };
   }
-  if (S.catalog) {
-    return {
-      rounds: S.catalog.meta.rounds,
-      budget: S.catalog.meta.budget,
-      minSpend: S.catalog.meta.minSpend,
-      maxParticipants: S.catalog.meta.maxParticipants,
-    };
+  return {
+    rounds: 10,
+    budget: null,
+    minSpend: null,
+    maxParticipants: null,
+    recommendedMaxParticipants: null,
+  };
+}
+
+function budgetRangeLabel(config) {
+  if (!config || config.budget === null || config.budget === undefined) return "—";
+  if (config.minSpend === null || config.minSpend === undefined) return `${config.budget} pts`;
+  return `${config.minSpend}–${config.budget} pts`;
+}
+
+function minimumLabel(config) {
+  if (!config || config.minSpend === null || config.minSpend === undefined) return "sin mínimo";
+  return `${config.minSpend} pts`;
+}
+
+function budgetIsOk(spent, config) {
+  if (!config || config.budget === null || config.budget === undefined) return true;
+  if (spent > config.budget) return false;
+  if (config.minSpend === null || config.minSpend === undefined) return true;
+  return spent >= config.minSpend;
+}
+
+async function fetchRecommendedMax({ budget, minSpend = null, rounds, leagueId = null }) {
+  if (!supabase) return null;
+  if (!Number.isInteger(budget) || budget <= 0) return null;
+  if (!Number.isInteger(rounds) || rounds <= 0) return null;
+  const min = minSpend === null || minSpend === undefined || minSpend === 0 ? null : minSpend;
+  try {
+    const { data, error } = await supabase.rpc("recommended_max_participants", {
+      p_budget: budget,
+      p_min_spend: min,
+      p_rounds: rounds,
+      p_league_id: leagueId,
+    });
+    if (error) return null;
+    const value = Number(data);
+    return Number.isInteger(value) ? value : null;
+  } catch (error) {
+    return null;
   }
-  return { rounds: 10, budget: 120, minSpend: 100, maxParticipants: 38 };
 }
 
 function participantInitial(name) {
@@ -495,6 +533,7 @@ async function fetchBundle(league) {
 
 function clearLeagueData() {
   S.league = null;
+  S.recommendedMaxParticipants = null;
   S.token = null;
   S.entries = S.masterEntries;
   S.participants = [];
@@ -523,17 +562,27 @@ async function loadActiveLeague() {
   const league = normalizeLeague(result.data);
   const bundle = await fetchBundle(league);
   S.league = league;
+  S.recommendedMaxParticipants = null;
   Object.assign(S, bundle);
   S.isArchiveView = false;
   S.token = null;
   S.inviteInfo = null;
 
   if (S.isAdmin) {
-    const tokenResult = await supabase
-      .from("league_invite_tokens")
-      .select("token")
-      .eq("league_id", league.id)
-      .maybeSingle();
+    const [recommended, tokenResult] = await Promise.all([
+      fetchRecommendedMax({
+        budget: league.budget,
+        minSpend: league.minSpend,
+        rounds: league.rounds,
+        leagueId: league.id,
+      }),
+      supabase
+        .from("league_invite_tokens")
+        .select("token")
+        .eq("league_id", league.id)
+        .maybeSingle(),
+    ]);
+    S.recommendedMaxParticipants = recommended;
     if (!tokenResult.error) S.token = tokenResult.data?.token || null;
   }
 
@@ -559,6 +608,7 @@ async function loadArchivedLeague(id) {
   const league = normalizeLeague(result.data);
   const bundle = await fetchBundle(league);
   S.league = league;
+  S.recommendedMaxParticipants = null;
   Object.assign(S, bundle);
   S.isArchiveView = true;
   S.token = null;
@@ -694,12 +744,13 @@ function getTeam(participantId) {
     .map((pick) => ({ ...pick, entry: getLeagueEntry(pick.leagueEntryId) }))
     .filter((pick) => Boolean(pick.entry));
   const spent = picks.reduce((sum, pick) => sum + pick.price, 0);
+  const budget = settings().budget;
   return {
     participant,
     picks,
     spent,
     count: picks.length,
-    remaining: settings().budget - spent,
+    remaining: budget === null || budget === undefined ? null : budget - spent,
     megaCount: picks.filter((pick) => pick.entry.isMega).length,
   };
 }
@@ -710,9 +761,7 @@ function getTeams() {
 
 function teamIsValid(team) {
   const config = settings();
-  return team.count === config.rounds
-    && team.spent >= config.minSpend
-    && team.spent <= config.budget;
+  return team.count === config.rounds && budgetIsOk(team.spent, config);
 }
 
 function getCurrentTurn() {
@@ -1070,7 +1119,7 @@ function renderSetupPage() {
         <h1>Falta conectar Supabase.</h1>
         <p class="setup-card__lead">La app ya está lista, pero <code>config.js</code> todavía tiene los valores de ejemplo. Rellena la URL del proyecto y la publishable key; la lista y los sprites funcionan sin conexión, pero la liga necesita la base de datos.</p>
         <ol class="setup-steps">
-          <li><strong>Crea el proyecto</strong> en Supabase Free y aplica <code>supabase/migrations/0001_schema.sql</code>, <code>0002_rls.sql</code>, <code>0003_functions.sql</code>, <code>0004_realtime.sql</code>, <code>0005_recovery.sql</code> y <code>supabase/seed.sql</code>.</li>
+          <li><strong>Crea el proyecto</strong> en Supabase Free y aplica <code>supabase/migrations/0001_schema.sql</code>, <code>0002_rls.sql</code>, <code>0003_functions.sql</code>, <code>0004_realtime.sql</code>, <code>0005_recovery.sql</code>, <code>0006_master_list.sql</code>, <code>0007_master_rpcs.sql</code> y <code>supabase/seed.sql</code>.</li>
           <li><strong>Crea el usuario admin</strong> en Auth y añade su <code>user_id</code> a la tabla <code>admins</code>.</li>
           <li><strong>Rellena</strong> <code>config.js</code> con <code>supabaseUrl</code> y <code>supabaseAnonKey</code>. Nunca pongas la secret key.</li>
           <li><strong>Abre el panel</strong>, crea la liga y comparte el enlace de invitación.</li>
@@ -1157,7 +1206,7 @@ function renderNoLeaguePage() {
         <section class="rail-card">
           <div class="rail-card__head"><h2>Cómo funciona</h2><span>Formato</span></div>
           <div class="rail-empty" style="display:grid;gap:10px">
-            <p><strong>${meta.rounds} picks</strong> por equipo, con presupuesto ${meta.minSpend}–${meta.budget}.</p>
+            <p><strong>${meta.rounds} picks</strong> por equipo. El presupuesto y las plazas se fijan al crear la liga.</p>
             <p><strong>Una entrada</strong> solo puede pertenecer a un equipo.</p>
             <p><strong>Favoritos</strong> en este navegador, con total y orden propio.</p>
           </div>
@@ -1176,12 +1225,12 @@ function renderRegistrationPage() {
         <div class="registration-hero__copy">
           <p class="eyebrow"><span class="dot"></span>Inscripción abierta</p>
           <h1 id="registration-title">La mesa está abierta.</h1>
-          <p>Una liga, ${S.entries.length} Pokémon y un presupuesto de ${config.budget} puntos. Apúntate con el enlace del admin, marca tus favoritos y espera a que empiece el draft.</p>
+          <p>Una liga, ${S.entries.length} Pokémon y un presupuesto de ${config.budget} puntos${config.minSpend === null ? ", sin mínimo obligatorio" : ""}. Apúntate con el enlace del admin, marca tus favoritos y espera a que empiece el draft.</p>
           <div class="registration-stats">
             <div class="registration-stat"><strong>${S.participants.length} / ${config.maxParticipants}</strong><span>plazas</span></div>
             <div class="registration-stat"><strong>8</strong><span>mínimo para abrir</span></div>
             <div class="registration-stat"><strong>${config.rounds}</strong><span>picks por equipo</span></div>
-            <div class="registration-stat"><strong>${config.minSpend}–${config.budget}</strong><span>presupuesto final</span></div>
+            <div class="registration-stat"><strong>${escapeHTML(budgetRangeLabel(config))}</strong><span>presupuesto final</span></div>
           </div>
         </div>
         ${renderJoinTicket()}
@@ -1202,6 +1251,7 @@ function renderRegistrationPage() {
       </section>
       <aside class="draft-rail" aria-label="Información de la inscripción">
         ${renderRegistrationRail()}
+        ${S.isAdmin ? renderAdminSettingsCard() : ""}
       </aside>
     </div>
   `;
@@ -1213,6 +1263,9 @@ function renderJoinTicket() {
     ? S.participants.find((participant) => participant.id === S.identity.participantId)
     : null;
   const full = S.participants.length >= config.maxParticipants;
+  const recommended = Number.isInteger(config.recommendedMaxParticipants)
+    ? config.recommendedMaxParticipants
+    : null;
   const info = S.inviteInfo;
   let body = "";
 
@@ -1274,7 +1327,7 @@ function renderJoinTicket() {
       </div>
       <div class="join-ticket__body">
         <h2>Entra en la mesa</h2>
-        <p class="join-ticket__intro">Un nombre único, ${config.rounds} picks y una lista enorme. El rango cómodo es 8–${S.catalog.meta.recommendedMaxParticipants}; el máximo por presupuesto es ${config.maxParticipants}.</p>
+        <p class="join-ticket__intro">Un nombre único, ${config.rounds} picks y una lista enorme.${recommended !== null ? ` El máximo recomendado con esta lista y este presupuesto es ${recommended}.` : ""} El tope configurado es ${config.maxParticipants}.</p>
         ${body}
       </div>
     </aside>
@@ -1314,11 +1367,69 @@ function renderRegistrationRail() {
       <div class="rail-card__head"><h2>Reglas rápidas</h2><span>Formato</span></div>
       <div class="rail-empty" style="display:grid;gap:10px">
         <p><strong>${config.rounds} picks</strong> por participante. La lista no se repite.</p>
-        <p><strong>${config.minSpend}–${config.budget} pts</strong> al cerrar el equipo. El servidor bloquea un pick que haga imposible el rango.</p>
+        <p><strong>${escapeHTML(budgetRangeLabel(config))}</strong> al cerrar el equipo${config.minSpend === null ? " (sin mínimo)" : ""}. El servidor bloquea un pick que haga imposible el rango.</p>
         <p><strong>Orden serpiente</strong> sorteado una vez: ida y vuelta cada ronda.</p>
         <p><strong>Megas</strong> son entradas aparte. Puedes tener varias; solo una por combate.</p>
       </div>
       <a class="rail-card__link" href="#/rules">Leer el formato completo ${icon("arrow-right")}</a>
+    </section>
+  `;
+}
+
+function renderAdminSettingsCard({ adminCard = false } = {}) {
+  if (!S.league) return "";
+  const config = settings();
+  const locked = S.league.status !== "registration";
+  const recommended = Number.isInteger(S.recommendedMaxParticipants) ? S.recommendedMaxParticipants : null;
+  const sectionClass = adminCard ? "admin-card admin-card--wide settings-card" : "rail-card settings-card";
+  const headClass = adminCard ? "admin-card__head" : "rail-card__head";
+  const participants = S.participants.length;
+  const recommendedBlocks = recommended !== null && (recommended < 8 || participants > recommended);
+  const capacityWarning = recommended === null
+    ? ""
+    : recommended < 8
+      ? `Con este presupuesto y esta lista solo caben ${recommended} equipos; necesitas al menos 8. Sube el presupuesto o ajusta el mínimo.`
+      : participants > recommended
+        ? `Con ${participants} participantes, esta combinación de presupuesto y lista solo da capacidad para ${recommended}. Sube el presupuesto o ajusta el mínimo/lista antes de guardar.`
+        : config.maxParticipants > recommended
+          ? `El máximo recomendado con esta lista y este presupuesto es ${recommended}. Has escrito ${config.maxParticipants}; la liga puede no cerrar con equipos completos.`
+          : "";
+  return `
+    <section class="${sectionClass}">
+      <div class="${headClass}"><h2>Presupuesto y plazas</h2><span>${locked ? "Solo lectura" : "Inscripción"}</span></div>
+      ${locked ? `
+        <div class="settings-summary">
+          <p><span>Presupuesto</span><strong>${escapeHTML(budgetRangeLabel(config))}</strong></p>
+          <p><span>Mínimo</span><strong>${escapeHTML(minimumLabel(config))}</strong></p>
+          <p><span>Plazas</span><strong>${participants} / ${config.maxParticipants}</strong></p>
+          <p><span>Máximo recomendado</span><strong>${recommended === null ? "—" : recommended}</strong></p>
+        </div>
+        <p class="capacity-note">${icon("lock")} Los ajustes quedan bloqueados al abrir el draft.</p>
+      ` : `
+        <form class="settings-form" id="admin-settings-form" novalidate data-recommended="${recommended === null ? "" : recommended}">
+          <div class="settings-grid">
+            <label class="field">
+              <span class="field__label">Presupuesto máximo</span>
+              <input class="input" name="budget" type="number" min="1" step="1" inputmode="numeric" value="${config.budget}" required>
+            </label>
+            <label class="field">
+              <span class="field__label">Mínimo <span style="font-weight:400">(opcional)</span></span>
+              <input class="input" name="minSpend" type="number" min="0" step="1" inputmode="numeric" value="${config.minSpend === null ? "" : config.minSpend}" placeholder="Sin mínimo">
+            </label>
+            <label class="field">
+              <span class="field__label">Máximo de participantes</span>
+              <input class="input" name="maxParticipants" type="number" min="8" max="100" step="1" inputmode="numeric" value="${config.maxParticipants}" required>
+            </label>
+          </div>
+          <p class="capacity-note" data-settings-recommended>${recommended === null ? "Recomendado: —" : `Recomendado: ${recommended}`}</p>
+          <p class="capacity-warning${recommendedBlocks ? " is-blocking" : ""}" data-settings-warning${capacityWarning ? "" : " hidden"}>${capacityWarning}</p>
+          <p class="form-error" data-settings-error hidden></p>
+          <div class="settings-form__actions">
+            <button class="btn btn--primary btn--small" type="submit">Guardar ajustes</button>
+            <span class="form-hint">${participants} participantes ahora mismo.</span>
+          </div>
+        </form>
+      `}
     </section>
   `;
 }
@@ -1395,7 +1506,9 @@ function renderTurnTicket() {
   const progress = S.order.length ? Math.round((picks.length / S.order.length) * 100) : 0;
   const direction = turn && turn.kind === "normal" && turn.round % 2 === 0 ? "vuelta" : "ida";
   const currentName = participant ? participant.name : "Sin turno";
-  const remaining = team ? config.budget - team.spent : config.budget;
+  const budgetLabel = config.budget === null || config.budget === undefined ? "—" : config.budget;
+  const remaining = team && team.remaining !== null ? team.remaining : budgetLabel;
+  const remainingNegative = typeof remaining === "number" && remaining < 0;
   const yourTurn = team && isOwnParticipant(participant.id);
   const pickLabel = turn?.kind === "penalty" ? "Repesca" : "Pick";
   const pickNumber = turn?.kind === "penalty" ? "P" : (turn ? String(turn.pickNumber).padStart(2, "0") : "00");
@@ -1408,8 +1521,8 @@ function renderTurnTicket() {
         <div class="ticket__meta">
           <span class="ticket__team" style="--team:${escapeHTML(participant?.color || "#7b877f")}">${escapeHTML(participantInitial(currentName))}</span>
           <span><strong class="strong">${team ? team.count : 0}</strong> de ${config.rounds} Pokémon</span>
-          <span><strong class="strong">${team ? team.spent : 0}</strong> pts gastados</span>
-          <span><strong class="strong" style="${remaining < 0 ? "color:var(--red-dark)" : ""}">${remaining}</strong> pts de saldo</span>
+          <span><strong class="strong">${team ? team.spent : 0} / ${budgetLabel}</strong> pts gastados</span>
+          <span><strong class="strong" style="${remainingNegative ? "color:var(--red-dark)" : ""}">${remaining}</strong> pts de saldo</span>
         </div>
         <div class="ticket__progress">
           <div class="ticket__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${S.order.length}" aria-valuenow="${picks.length}" aria-label="Progreso del draft">
@@ -1449,6 +1562,35 @@ function renderTurnTicket() {
   `;
 }
 
+function renderToolbarBalance() {
+  const participantId = ownBalanceParticipantId();
+  if (!participantId) return "";
+  const config = settings();
+  if (config.budget === null || config.budget === undefined) return "";
+  const team = getTeam(participantId);
+  const balance = team.remaining === null ? config.budget - team.spent : team.remaining;
+  const negative = balance < 0;
+  return `
+    <p class="toolbar__balance${negative ? " is-negative" : ""}">
+      <strong>${balance} pts de saldo</strong>
+      <span>· ${escapeHTML(team.participant.name)} · ${team.spent}/${config.budget}</span>
+    </p>
+  `;
+}
+
+function ownBalanceParticipantId() {
+  if (!S.league) return null;
+  if (S.identity && S.identity.leagueId === S.league.id) {
+    const participant = S.participants.find((item) => item.id === S.identity.participantId);
+    if (participant) return participant.id;
+  }
+  if (S.isAdmin) {
+    const turn = getCurrentTurn();
+    if (turn?.participantId) return turn.participantId;
+  }
+  return null;
+}
+
 function renderToolbar() {
   const config = settings();
   const pickedIds = new Set(S.picks.map((pick) => pick.entryId));
@@ -1480,6 +1622,7 @@ function renderToolbar() {
           ${icon("filter")} Filtros <span class="filter-toggle__count" id="filter-count">${active}</span>
         </button>
         <p class="toolbar__count" id="toolbar-count">${availableCount} disponibles · ${pickedCount} elegidos</p>
+        ${renderToolbarBalance()}
       </div>
       <div class="filter-deck" id="filter-deck" data-open="${S.filterDeckOpen}">
         <div class="filter-row">
@@ -1526,7 +1669,7 @@ function renderToolbar() {
           </div>
         </div>
         <div class="filter-row filter-row--bottom">
-          <span class="form-hint">Los precios están congelados para esta liga.${S.league ? ` Presupuesto ${config.minSpend}–${config.budget}.` : ""}</span>
+          <span class="form-hint">Los precios están congelados para esta liga.${S.league ? ` Presupuesto ${escapeHTML(budgetRangeLabel(config))}${config.minSpend === null ? " (sin mínimo)" : ""}.` : ""}</span>
           <button class="filter-clear" id="clear-filters" type="button" data-action="clear-filters"${hasActiveFilters() ? "" : " hidden"}>${icon("close")} Limpiar filtros</button>
         </div>
       </div>
@@ -1765,7 +1908,7 @@ function renderRail() {
               <span class="order-item__avatar" style="--team:${escapeHTML(participant.color)}">${escapeHTML(participantInitial(participant.name))}</span>
               <span class="order-item__main">
                 <span class="order-item__name">${escapeHTML(participant.name)}${isOwnParticipant(participant.id) ? " · tú" : ""}</span>
-                <span class="order-item__meta">${pickEntry ? escapeHTML(pickEntry.name) : `${slotTeam.count} de ${config.rounds} · ${slotTeam.spent} pts`}</span>
+                <span class="order-item__meta">${pickEntry ? escapeHTML(pickEntry.name) : `${slotTeam.count} de ${config.rounds} · ${slotTeam.spent}/${config.budget} pts`}</span>
               </span>
               <span class="order-item__side">${isCurrent ? "En el reloj" : pick ? "✓" : `#${slot.pickNumber}`}</span>
             </li>
@@ -1801,7 +1944,7 @@ function renderRail() {
     <section class="rail-card">
       <div class="rail-card__head"><h2>La mesa</h2><span>Formato</span></div>
       <div class="rail-empty" style="display:grid;gap:8px">
-        <p><strong>${config.rounds} picks</strong> por equipo. ${config.minSpend}–${config.budget} pts al cerrar.</p>
+        <p><strong>${config.rounds} picks</strong> por equipo. ${escapeHTML(budgetRangeLabel(config))} al cerrar${config.minSpend === null ? " (sin mínimo)" : ""}.</p>
         <p><strong>Una Mega</strong> por combate; puedes tener varias en el equipo.</p>
         <p><strong>Exclusividad:</strong> cada entrada pertenece a un solo equipo.</p>
       </div>
@@ -1896,14 +2039,20 @@ function renderTeamsPage() {
 function renderTeamCard(team, { final }) {
   const config = settings();
   const complete = team.count === config.rounds;
-  const budgetOk = team.spent >= config.minSpend && team.spent <= config.budget;
+  const budgetOk = budgetIsOk(team.spent, config);
   const valid = complete && budgetOk;
   const stateBadge = final
     ? (valid ? '<span class="badge badge--ok">Válido</span>' : '<span class="badge badge--warn">Revisar</span>')
     : `<span class="badge badge--neutral">${complete ? "Completo" : `Faltan ${Math.max(config.rounds - team.count, 0)}`}</span>`;
-  const meter = Math.min((team.spent / config.budget) * 100, 100);
-  const over = team.spent > config.budget;
-  const meterClass = over ? " is-over" : team.spent < config.minSpend ? " is-low" : "";
+  const budget = config.budget;
+  const meter = budget === null || budget === undefined ? 0 : Math.min((team.spent / budget) * 100, 100);
+  const over = budget !== null && budget !== undefined && team.spent > budget;
+  const low = config.minSpend !== null && config.minSpend !== undefined && team.spent < config.minSpend;
+  const meterClass = over ? " is-over" : low ? " is-low" : "";
+  const minTick = config.minSpend !== null && config.minSpend !== undefined && budget
+    ? `<span class="budget-meter__tick" style="left:${Math.min((config.minSpend / budget) * 100, 100)}%" title="Mínimo ${config.minSpend}"></span>`
+    : "";
+  const remaining = team.remaining === null ? "—" : team.remaining;
   const rows = team.picks.map((pick) => `
     <li class="roster__row" aria-label="${escapeHTML(pick.entry.name)}, ${escapeHTML(typeNames(pick.entry))}, ${pick.price} puntos">
       <span class="roster__sprite">${pick.entry.sprite ? `<img src="${escapeHTML(pick.entry.sprite)}" alt="" width="27" height="27" loading="lazy" decoding="async">` : entrySprite(pick.entry, { className: "roster-sprite", decorative: true })}</span>
@@ -1936,14 +2085,14 @@ function renderTeamCard(team, { final }) {
       </header>
       <div class="team-card__budget">
         <div class="team-card__budget-line">
-          <span>${team.spent} pts gastados</span>
-          <strong style="${over ? "color:var(--red-dark)" : ""}">${over ? `Excedido por ${team.spent - config.budget}` : `${team.remaining} restantes`}</strong>
+          <span>${team.spent}${budget === null || budget === undefined ? "" : `/${budget}`} pts gastados</span>
+          <strong style="${over ? "color:var(--red-dark)" : ""}">${over ? `Excedido por ${team.spent - budget}` : `${remaining} pts de saldo`}</strong>
         </div>
         <div class="budget-meter" aria-hidden="true">
           <span class="budget-meter__fill${meterClass}" style="width:${meter}%"></span>
-          <span class="budget-meter__tick" title="Mínimo ${config.minSpend}"></span>
+          ${minTick}
         </div>
-        <div class="budget-scale"><span>0</span><span>${config.minSpend} mínimo</span><span>${config.budget}</span></div>
+        <div class="budget-scale"><span>0</span><span>${escapeHTML(minimumLabel(config))}</span><span>${budget === null || budget === undefined ? "—" : budget}</span></div>
       </div>
       <ol class="roster" aria-label="Roster de ${escapeHTML(team.participant.name)}">
         ${rows}${emptyRows}
@@ -1966,6 +2115,11 @@ function renderTeamCard(team, { final }) {
 function renderRulesPage() {
   const meta = S.catalog.meta;
   const config = settings();
+  const budgetRule = config.budget === null || config.budget === undefined
+    ? "El presupuesto y las plazas se fijan al crear la liga; cada equipo debe cerrar dentro de ese presupuesto."
+    : config.minSpend === null
+      ? `Cada equipo debe cerrar con un máximo de ${config.budget} puntos; no hay mínimo obligatorio.`
+      : `Cada equipo debe cerrar entre ${config.minSpend} y ${config.budget} puntos.`;
   return `
     <section class="page-hero band">
       <div class="band__inner page-hero__grid">
@@ -2000,7 +2154,7 @@ function renderRulesPage() {
       <div class="rules-grid">
         <article class="rule">
           <h2>Presupuesto</h2>
-          <p>Cada equipo debe cerrar entre ${config.minSpend} y ${config.budget} puntos. El servidor bloquea un pick si, con los precios que quedan, el equipo ya no podría terminar dentro del rango. No hay botón de forzar: si un pick impide cerrar, el admin puede quitar un pick concreto para liberar puntos.</p>
+          <p>${budgetRule} El servidor bloquea un pick si, con los precios que quedan, el equipo ya no podría terminar dentro del rango. No hay botón de forzar: si un pick impide cerrar, el admin puede quitar un pick concreto para liberar puntos.</p>
         </article>
         <article class="rule">
           <h2>Exclusividad</h2>
@@ -2080,7 +2234,7 @@ function renderArchiveListPage() {
             <a class="archive-card" href="#/archive/${escapeHTML(league.id)}">
               <span class="archive-card__eyebrow">${escapeHTML(league.season || "Sin temporada")}</span>
               <strong class="archive-card__name">${escapeHTML(league.name)}</strong>
-              <span class="archive-card__meta">Archivada ${formatDate(league.archivedAt)} · ${league.rounds} rondas · ${league.budget} pts</span>
+              <span class="archive-card__meta">Archivada ${formatDate(league.archivedAt)} · ${league.rounds} rondas · ${league.budget} pts${league.minSpend === null ? " · sin mínimo" : ` · mínimo ${league.minSpend}`}</span>
               <span class="archive-card__link">Ver equipos ${icon("arrow-right")}</span>
             </a>
           `).join("")}
@@ -2128,7 +2282,7 @@ function renderArchivedLeaguePage() {
     <div class="teams-page">
       <div class="teams-note" style="border-left-color:var(--green)">
         <span>${icon("archive")} <strong>Archivada.</strong> El historial completo se conserva en la base de datos; aquí se muestran los últimos movimientos del panel.</span>
-        <span>${escapeHTML(config.rounds)} picks · ${escapeHTML(config.minSpend)}–${escapeHTML(config.budget)} pts</span>
+        <span>${escapeHTML(config.rounds)} picks · ${escapeHTML(budgetRangeLabel(config))}${config.minSpend === null ? " · sin mínimo" : ""}</span>
       </div>
       <div class="team-grid">${teams.map((team) => renderTeamCard(team, { final: true })).join("")}</div>
       ${S.history.length ? `
@@ -2357,6 +2511,8 @@ function renderAdminPage() {
           </div>
         ` : ""}
       </section>
+
+      ${renderAdminSettingsCard({ adminCard: true })}
 
       <section class="admin-card">
         <div class="admin-card__head"><h2>Invitación</h2><span>${S.league.status === "registration" ? "Abierta" : "Cerrada"}</span></div>
@@ -2773,6 +2929,14 @@ function evaluatePick(entry, participantId) {
       picksLeftAfter,
     };
   }
+  if (config.budget === null || config.budget === undefined) {
+    return {
+      valid: true,
+      reason: "Sin liga activa no hay presupuesto que comprobar.",
+      spentAfter,
+      picksLeftAfter,
+    };
+  }
 
   const available = S.entries.filter((candidate) => (
     candidate.id !== entry.id && !getEntryPick(candidate.id)
@@ -2783,6 +2947,7 @@ function evaluatePick(entry, participantId) {
   const maxFuture = pricesDesc.slice(0, picksLeftAfter).reduce((sum, price) => sum + price, 0);
   const minFinal = spentAfter + minFuture;
   const maxFinal = spentAfter + maxFuture;
+  const hasMinimum = config.minSpend !== null && config.minSpend !== undefined;
 
   if (minFinal > config.budget) {
     return {
@@ -2794,7 +2959,7 @@ function evaluatePick(entry, participantId) {
       maxFinal,
     };
   }
-  if (maxFinal < config.minSpend) {
+  if (hasMinimum && maxFinal < config.minSpend) {
     return {
       valid: false,
       reason: `Con este pick, el equipo ya no podría llegar a ${config.minSpend} pts ni gastando el máximo en los picks que quedan.`,
@@ -2806,7 +2971,9 @@ function evaluatePick(entry, participantId) {
   }
   return {
     valid: true,
-    reason: `Podrá cerrar entre ${config.minSpend} y ${config.budget} pts con ${plural(picksLeftAfter, "pick restante", "picks restantes")}.`,
+    reason: hasMinimum
+      ? `Podrá cerrar entre ${config.minSpend} y ${config.budget} pts con ${plural(picksLeftAfter, "pick restante", "picks restantes")}.`
+      : `Podrá cerrar con un máximo de ${config.budget} pts (sin mínimo) con ${plural(picksLeftAfter, "pick restante", "picks restantes")}.`,
     spentAfter,
     picksLeftAfter,
     minFinal,
@@ -2849,6 +3016,7 @@ function openPickDialog(entryId) {
       <div class="pick-budget__line"><span>Equipo</span><strong>${escapeHTML(participant.name)}</strong></div>
       <div class="pick-budget__line"><span>Turno</span><strong>${turn.kind === "penalty" ? `Repesca · ronda ${turn.round}` : `${turn.pickNumber} de ${S.order.length} · ronda ${turn.round}`}</strong></div>
       <div class="pick-budget__line"><span>Gasto después del pick</span><strong>${evaluation.spentAfter} / ${config.budget} pts</strong></div>
+      <div class="pick-budget__line"><span>Saldo después del pick</span><strong style="${config.budget - evaluation.spentAfter < 0 ? "color:var(--red-dark)" : ""}">${config.budget - evaluation.spentAfter} pts</strong></div>
       <div class="pick-budget__line"><span>Picks restantes</span><strong>${Math.max(evaluation.picksLeftAfter, 0)}</strong></div>
       <div class="pick-budget__verdict ${evaluation.valid ? "is-ok" : "is-bad"}">
         ${icon(evaluation.valid ? "check" : "info")} <span>${escapeHTML(evaluation.reason)}</span>
@@ -3060,21 +3228,229 @@ function recoveryLink(secret) {
   return `${window.location.origin}${window.location.pathname}#/recover?secret=${encodeURIComponent(secret)}`;
 }
 
+function readSettingsForm(form) {
+  const budgetInput = form.querySelector('[name="budget"]');
+  const minInput = form.querySelector('[name="minSpend"]');
+  const maxInput = form.querySelector('[name="maxParticipants"]');
+  const budgetText = budgetInput ? budgetInput.value.trim() : "";
+  const minText = minInput ? minInput.value.trim() : "";
+  const maxText = maxInput ? maxInput.value.trim() : "";
+  return {
+    budget: /^\d+$/.test(budgetText) ? Number(budgetText) : null,
+    minSpend: minText === "" ? null : (/^\d+$/.test(minText) ? Number(minText) : null),
+    maxParticipants: /^\d+$/.test(maxText) ? Number(maxText) : null,
+    budgetText,
+    minText,
+    maxText,
+  };
+}
+
+function updateSettingsWarning(form, mode) {
+  const warning = form.querySelector("[data-settings-warning]");
+  if (!warning) return;
+  const recommendedRaw = form.dataset.recommended ?? "";
+  const recommended = recommendedRaw === "" ? null : Number(recommendedRaw);
+  const values = readSettingsForm(form);
+  const participants = S.league ? S.participants.length : 0;
+  const messages = [];
+  let blocking = false;
+
+  if (recommended !== null && recommended < 8) {
+    messages.push(`Con este presupuesto y esta lista solo caben ${recommended} equipos; necesitas al menos 8. Sube el presupuesto o ajusta el mínimo.`);
+    blocking = true;
+  } else if (recommended !== null && mode === "admin" && participants > recommended) {
+    messages.push(`Con ${participants} participantes, esta combinación de presupuesto y lista solo da capacidad para ${recommended}. Sube el presupuesto o ajusta el mínimo/lista antes de guardar.`);
+    blocking = true;
+  }
+  if (!blocking && recommended !== null && values.maxParticipants !== null && values.maxParticipants > recommended) {
+    messages.push(mode === "create"
+      ? `El máximo recomendado con esta lista y este presupuesto es ${recommended}. Puedes guardar ${values.maxParticipants}, pero la liga puede no cerrar con equipos completos.`
+      : `El máximo recomendado con esta lista y este presupuesto es ${recommended}. Has escrito ${values.maxParticipants}; la liga puede no cerrar con equipos completos.`);
+  }
+  if (mode === "admin" && values.maxParticipants !== null && values.maxParticipants < participants) {
+    messages.push(`El máximo no puede ser menor que los participantes actuales (${participants}).`);
+    blocking = true;
+  }
+
+  warning.hidden = !messages.length;
+  warning.textContent = messages.join(" ");
+  warning.classList.toggle("is-blocking", blocking);
+}
+
+async function refreshSettingsPreview(form, { mode, leagueId = null }) {
+  if (!form || (mode === "admin" && !S.league)) return;
+  const recommendedNode = form.querySelector("[data-settings-recommended]");
+  const values = readSettingsForm(form);
+  const invalid = values.budget === null
+    || values.budget <= 0
+    || (values.minText !== "" && (values.minSpend === null || values.minSpend > values.budget));
+  if (invalid) {
+    delete form.dataset.recommended;
+    if (recommendedNode) recommendedNode.textContent = "Recomendado: —";
+    updateSettingsWarning(form, mode);
+    return;
+  }
+  const sequence = (Number(form.dataset.previewSeq) || 0) + 1;
+  form.dataset.previewSeq = String(sequence);
+  const rounds = mode === "admin" ? S.league.rounds : settings().rounds;
+  const recommended = await fetchRecommendedMax({
+    budget: values.budget,
+    minSpend: values.minSpend,
+    rounds,
+    leagueId,
+  });
+  if (form.dataset.previewSeq !== String(sequence)) return;
+  if (recommended === null) {
+    delete form.dataset.recommended;
+    if (recommendedNode) recommendedNode.textContent = "Recomendado: —";
+    updateSettingsWarning(form, mode);
+    return;
+  }
+  form.dataset.recommended = String(recommended);
+  if (recommendedNode) recommendedNode.textContent = `Recomendado: ${recommended}`;
+  if (mode === "create") {
+    const maxInput = form.querySelector('[name="maxParticipants"]');
+    if (maxInput) {
+      const previous = maxInput.dataset.recommended ?? "";
+      const current = maxInput.value.trim();
+      if (current === "" || (previous !== "" && current === previous)) {
+        maxInput.value = String(recommended);
+      }
+      maxInput.dataset.recommended = String(recommended);
+    }
+  }
+  updateSettingsWarning(form, mode);
+}
+
+function scheduleSettingsPreview(form, options) {
+  if (!form) return;
+  window.clearTimeout(form._settingsPreviewTimer);
+  form._settingsPreviewTimer = window.setTimeout(() => {
+    form._settingsPreviewTimer = 0;
+    refreshSettingsPreview(form, options);
+  }, 250);
+}
+
+function showSettingsError(form, message, fieldName = null) {
+  const errorNode = form.querySelector("[data-settings-error]");
+  if (errorNode) {
+    errorNode.hidden = false;
+    errorNode.textContent = message;
+  }
+  if (fieldName) form.querySelector(`[name="${fieldName}"]`)?.focus();
+}
+
+async function handleAdminSettingsSubmit(form) {
+  if (!S.league || S.league.status !== "registration") {
+    showToast("Los ajustes quedan bloqueados al abrir el draft.");
+    return;
+  }
+  const errorNode = form.querySelector("[data-settings-error]");
+  if (errorNode) errorNode.hidden = true;
+  const values = readSettingsForm(form);
+  const participants = S.participants.length;
+
+  if (values.budget === null || values.budget <= 0) {
+    showSettingsError(form, "El presupuesto debe ser un número entero mayor que 0.", "budget");
+    return;
+  }
+  if (values.minText !== "" && values.minSpend === null) {
+    showSettingsError(form, "El mínimo debe ser un número entero. Déjalo vacío para no tener mínimo.", "minSpend");
+    return;
+  }
+  if (values.minSpend !== null && values.minSpend > values.budget) {
+    showSettingsError(form, "El mínimo no puede superar el presupuesto.", "minSpend");
+    return;
+  }
+  if (values.maxParticipants === null || values.maxParticipants < 8 || values.maxParticipants > 100) {
+    showSettingsError(form, "El máximo de participantes debe estar entre 8 y 100.", "maxParticipants");
+    return;
+  }
+  if (values.maxParticipants < participants) {
+    showSettingsError(form, `El máximo no puede ser menor que los participantes actuales (${participants}). Elimina participantes antes de bajar el máximo.`, "maxParticipants");
+    return;
+  }
+
+  const button = form.querySelector('button[type="submit"]');
+  if (button) button.disabled = true;
+  try {
+    const recommended = await fetchRecommendedMax({
+      budget: values.budget,
+      minSpend: values.minSpend,
+      rounds: S.league.rounds,
+      leagueId: S.league.id,
+    });
+    if (recommended !== null && recommended < 8) {
+      const message = `Con este presupuesto y esta lista solo caben ${recommended} equipos; necesitas al menos 8. Sube el presupuesto o ajusta el mínimo.`;
+      form.dataset.recommended = String(recommended);
+      showSettingsError(form, message);
+      updateSettingsWarning(form, "admin");
+      showToast(message);
+      return;
+    }
+    if (recommended !== null && participants > recommended) {
+      const message = `Con ${participants} participantes, este presupuesto y este mínimo solo dan capacidad para ${recommended}. Sube el presupuesto o ajusta el mínimo/lista antes de guardar.`;
+      showSettingsError(form, message);
+      updateSettingsWarning(form, "admin");
+      showToast(message);
+      return;
+    }
+    const { data, error } = await supabase.rpc("admin_update_league_settings", {
+      p_league_id: S.league.id,
+      p_budget: values.budget,
+      p_min_spend: values.minSpend === 0 ? null : values.minSpend,
+      p_max_participants: values.maxParticipants,
+    });
+    if (error) throw error;
+    const nextRecommended = Number(data?.recommended_max_participants);
+    if (Number.isInteger(nextRecommended)) S.recommendedMaxParticipants = nextRecommended;
+    await refresh();
+    showToast("Ajustes de la liga guardados.");
+  } catch (error) {
+    const message = errorMessage(error);
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = message;
+    }
+    showToast(message);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 function openNewLeagueDialog() {
   S.modalKind = "new-league";
   openModal({
     title: "Crear liga",
     body: `
-      <div class="field">
-        <label class="field__label" for="league-name-input">Nombre de la liga</label>
-        <input class="input" id="league-name-input" type="text" maxlength="100" placeholder="Liga de los Martes" autofocus>
-      </div>
-      <div class="field">
-        <label class="field__label" for="league-season-input">Temporada <span style="font-weight:400">(opcional)</span></label>
-        <input class="input" id="league-season-input" type="text" maxlength="100" placeholder="2026 · Temporada 1">
-      </div>
-      <p class="form-hint">Se copiará la lista maestra actual (${S.catalog.meta.entryCount} entradas) y se congelarán sus precios. La liga empieza en inscripción.</p>
-      <p class="form-error modal__error" id="league-error" hidden></p>
+      <form class="settings-form" id="new-league-form" novalidate>
+        <div class="field">
+          <label class="field__label" for="league-name-input">Nombre de la liga</label>
+          <input class="input" id="league-name-input" name="name" type="text" maxlength="100" placeholder="Liga de los Martes" autofocus>
+        </div>
+        <div class="field">
+          <label class="field__label" for="league-season-input">Temporada <span style="font-weight:400">(opcional)</span></label>
+          <input class="input" id="league-season-input" name="season" type="text" maxlength="100" placeholder="2026 · Temporada 1">
+        </div>
+        <div class="settings-grid">
+          <label class="field">
+            <span class="field__label">Presupuesto máximo</span>
+            <input class="input" id="league-budget-input" name="budget" type="number" min="1" step="1" inputmode="numeric" value="100" required>
+          </label>
+          <label class="field">
+            <span class="field__label">Mínimo <span style="font-weight:400">(opcional)</span></span>
+            <input class="input" id="league-min-input" name="minSpend" type="number" min="0" step="1" inputmode="numeric" placeholder="Sin mínimo">
+          </label>
+          <label class="field">
+            <span class="field__label">Máximo de participantes</span>
+            <input class="input" id="league-max-input" name="maxParticipants" type="number" min="8" max="100" step="1" inputmode="numeric" placeholder="Calculando…" required>
+          </label>
+        </div>
+        <p class="capacity-note" data-settings-recommended>Calculando recomendado…</p>
+        <p class="capacity-warning" data-settings-warning hidden></p>
+        <p class="form-hint">Se copiará la lista maestra actual (${S.catalog.meta.entryCount} entradas) y se congelarán sus precios. La liga empieza en inscripción.</p>
+        <p class="form-error modal__error" id="league-error" hidden></p>
+      </form>
     `,
     actions: [
       { label: "Cancelar", variant: "ghost", action: "close" },
@@ -3082,19 +3458,64 @@ function openNewLeagueDialog() {
         label: "Crear liga",
         variant: "primary",
         onClick: async () => {
-          const name = $("#league-name-input").value.trim();
-          const season = $("#league-season-input").value.trim();
+          const form = $("#new-league-form");
+          if (!form) return;
+          const name = form.querySelector('[name="name"]').value.trim();
+          const season = form.querySelector('[name="season"]').value.trim();
           const errorNode = $("#league-error");
-          if (name.length < 1) {
-            errorNode.hidden = false;
-            errorNode.textContent = "Ponle un nombre a la liga.";
-            $("#league-name-input").focus();
+          const hideError = () => {
+            if (errorNode) errorNode.hidden = true;
+          };
+          const showError = (message, fieldName) => {
+            if (errorNode) {
+              errorNode.hidden = false;
+              errorNode.textContent = message;
+            }
+            if (fieldName) form.querySelector(`[name="${fieldName}"]`)?.focus();
+          };
+          hideError();
+          if (name.length < 1 || name.length > 100) {
+            showError("La liga necesita un nombre de 1 a 100 caracteres.", "name");
+            return;
+          }
+          const values = readSettingsForm(form);
+          if (values.budget === null || values.budget <= 0) {
+            showError("El presupuesto debe ser un número entero mayor que 0.", "budget");
+            return;
+          }
+          if (values.minText !== "" && values.minSpend === null) {
+            showError("El mínimo debe ser un número entero. Déjalo vacío para no tener mínimo.", "minSpend");
+            return;
+          }
+          if (values.minSpend !== null && values.minSpend > values.budget) {
+            showError("El mínimo no puede superar el presupuesto.", "minSpend");
+            return;
+          }
+
+          const recommended = await fetchRecommendedMax({
+            budget: values.budget,
+            minSpend: values.minSpend,
+            rounds: settings().rounds,
+            leagueId: null,
+          });
+          if (recommended !== null && recommended < 8) {
+            const message = `Con este presupuesto y esta lista solo caben ${recommended} equipos; necesitas al menos 8. Sube el presupuesto o ajusta el mínimo.`;
+            form.dataset.recommended = String(recommended);
+            updateSettingsWarning(form, "create");
+            showError(message);
+            return;
+          }
+          if (values.maxParticipants === null || values.maxParticipants < 8 || values.maxParticipants > 100) {
+            showError("El máximo de participantes debe estar entre 8 y 100.", "maxParticipants");
             return;
           }
           try {
             const { data, error } = await supabase.rpc("create_league", {
               p_name: name,
               p_season: season || null,
+              p_budget: values.budget,
+              p_min_spend: values.minSpend === 0 ? null : values.minSpend,
+              p_max_participants: values.maxParticipants,
             });
             if (error) throw error;
             closeModal();
@@ -3104,13 +3525,29 @@ function openNewLeagueDialog() {
               openSecretDialog("Enlace de invitación", `${window.location.origin}${window.location.pathname}?token=${data.token}`, "Cópialo y compártelo con quienes vayan a jugar. Caduca al abrir el draft.");
             }
           } catch (error) {
-            errorNode.hidden = false;
-            errorNode.textContent = errorMessage(error);
+            showError(errorMessage(error));
           }
         },
       },
     ],
   });
+  const form = $("#new-league-form");
+  if (form) {
+    form.addEventListener("input", (event) => {
+      const errorNode = $("#league-error");
+      if (errorNode) errorNode.hidden = true;
+      if (event.target.name === "budget" || event.target.name === "minSpend") {
+        scheduleSettingsPreview(form, { mode: "create", leagueId: null });
+      } else if (event.target.name === "maxParticipants") {
+        updateSettingsWarning(form, "create");
+      }
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      $("#modal-actions .btn:last-child")?.click();
+    });
+    refreshSettingsPreview(form, { mode: "create", leagueId: null });
+  }
 }
 
 function openStartDraftDialog() {
@@ -3519,7 +3956,12 @@ function openTeamDetail(participantId) {
   const team = getTeam(participantId);
   const config = settings();
   const complete = team.count === config.rounds;
-  const budgetOk = team.spent >= config.minSpend && team.spent <= config.budget;
+  const budgetOk = budgetIsOk(team.spent, config);
+  const budgetNote = budgetOk
+    ? ""
+    : config.minSpend === null || config.minSpend === undefined
+      ? `Gasto por encima del máximo de ${config.budget} pts. `
+      : `Gasto fuera del rango ${budgetRangeLabel(config)}. `;
   S.modalKind = "team";
   openModal({
     title: `Equipo de ${team.participant.name}`,
@@ -3528,7 +3970,7 @@ function openTeamDetail(participantId) {
       <div class="team-detail">
         <div class="team-detail__summary">
           <span>${team.count} de ${config.rounds} Pokémon</span>
-          <span>${team.spent} pts gastados</span>
+          <span>${team.spent}${config.budget === null ? "" : ` / ${config.budget}`} pts gastados${team.remaining === null ? "" : ` · ${team.remaining} de saldo`}</span>
           <span class="badge ${complete && budgetOk ? "badge--ok" : "badge--warn"}">${complete && budgetOk ? "Válido" : "Revisar"}</span>
         </div>
         <ol class="roster">
@@ -3543,7 +3985,7 @@ function openTeamDetail(participantId) {
             </li>
           `).join("") || '<li class="rail-empty">Sin picks todavía.</li>'}
         </ol>
-        <p class="form-hint">${complete ? "" : `Faltan ${config.rounds - team.count} Pokémon. `}${budgetOk ? "" : `Gasto fuera del rango ${config.minSpend}–${config.budget}. `}Los avisos no bloquean la edición del admin.</p>
+        <p class="form-hint">${complete ? "" : `Faltan ${config.rounds - team.count} Pokémon. `}${budgetNote}Los avisos no bloquean la edición del admin.</p>
       </div>
     `,
     actions: [
@@ -3593,7 +4035,11 @@ function renderTeamEditor() {
   const total = selected.reduce((sum, entry) => sum + entry.price, 0);
   const warnings = [];
   if (selected.length !== config.rounds) warnings.push(`El equipo tiene ${selected.length} de ${config.rounds} Pokémon.`);
-  if (total < config.minSpend || total > config.budget) warnings.push(`El gasto es ${total} pts; debe quedar entre ${config.minSpend} y ${config.budget}.`);
+  if (!budgetIsOk(total, config)) {
+    warnings.push(config.minSpend === null || config.minSpend === undefined
+      ? `El gasto es ${total} pts; el máximo es ${config.budget} (sin mínimo).`
+      : `El gasto es ${total} pts; debe quedar entre ${config.minSpend} y ${config.budget}.`);
+  }
 
   root.innerHTML = `
     <div class="editor-summary">
@@ -3878,6 +4324,7 @@ async function handleAction(action, element, event) {
     await supabase.auth.signOut();
     await refreshAuth();
     S.isAdmin = false;
+    S.recommendedMaxParticipants = null;
     if (S.view === "admin") navigate("draft");
     else render();
     showToast("Sesión cerrada.");
@@ -4154,6 +4601,15 @@ function bindEvents() {
       searchTimer = window.setTimeout(() => renderPoolAndCounts(), 110);
     } else if (event.target.id === "recover-secret") {
       S.recoverSecret = event.target.value;
+    } else if (event.target.closest("#admin-settings-form")) {
+      const form = event.target.closest("#admin-settings-form");
+      const errorNode = form.querySelector("[data-settings-error]");
+      if (errorNode) errorNode.hidden = true;
+      if (event.target.name === "budget" || event.target.name === "minSpend") {
+        scheduleSettingsPreview(form, { mode: "admin", leagueId: S.league?.id || null });
+      } else if (event.target.name === "maxParticipants") {
+        updateSettingsWarning(form, "admin");
+      }
     }
   });
 
@@ -4188,6 +4644,9 @@ function bindEvents() {
     } else if (event.target.id === "recover-form") {
       event.preventDefault();
       handleRecover(event.target);
+    } else if (event.target.id === "admin-settings-form") {
+      event.preventDefault();
+      handleAdminSettingsSubmit(event.target);
     }
   });
 

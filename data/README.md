@@ -1,7 +1,10 @@
 # Datos definitivos de la app
 
-`data/pokedex.json` es la lista maestra que la app copiará y congelará por
-liga. Contiene solo datos de la lista: no hay liga, participantes, picks,
+`data/pokedex.json` es el snapshot/bootstrap de la lista maestra que usa la app
+para validar y sembrar `public.entries` en Supabase. La fuente de verdad es la
+tabla `public.entries`; el JSON se conserva como respaldo reproducible y como
+punto de partida. La app copia y congela esa lista por liga.
+Contiene solo datos de la lista: no hay liga, participantes, picks,
 tokens ni estado de demo.
 El `data.js` del prototipo (`.scratch/pokemon-draft/prototypes/draft-ui/`) es
 solo para la demo y no debe importarse en la app.
@@ -10,7 +13,7 @@ solo para la demo y no debe importarse en la app.
 
 | Archivo | Papel |
 | --- | --- |
-| `data/pokedex.json` | Contrato de datos de la app. |
+| `data/pokedex.json` | Snapshot/bootstrap y contrato de datos; la fuente de verdad es `public.entries`. |
 | `assets/sprites/*.png` | 422 sprites únicos para las 430 entradas. |
 | `tools/build_pokedex.py` | Genera y valida el JSON. |
 | `init/lista_pokemon.xlsx` | Fuente maestra de orden, nombres originales y precios. |
@@ -32,16 +35,20 @@ solo para la demo y no debe importarse en la app.
 | `megaCount` | entero | `68`. |
 | `typeCount` | entero | `18`. |
 | `minParticipants` | entero | `8`. |
-| `maxParticipants` | entero | `38`, calculado con los precios. |
-| `recommendedMaxParticipants` | entero | `16`; recomendación, no límite. |
+| `maxParticipants` | entero | `31`, calculado con los precios y el presupuesto. |
+| `recommendedMaxParticipants` | entero | `31`; recomendación de capacidad, no límite del esquema. |
 | `rounds` | entero | `10` picks por participante. |
-| `budget` | entero | `120` puntos máximos por equipo. |
-| `minSpend` | entero | `100` puntos mínimos por equipo. |
+| `budget` | entero | `100` puntos máximos por equipo. |
+| `minSpend` | entero \| nulo | `null`: sin mínimo por defecto. |
 
-`maxParticipants` es una cota necesaria, no una garantía de que cualquier
-partida termine: para 39 equipos los 390 Pokémon más baratos suman 4.784 y el
-máximo permitido es 4.680. Con 38 equipos los 380 más baratos suman 4.541 y el
-máximo es 4.560, así que 38 es el tope. El rango cómodo es 8–16.
+`maxParticipants` es una cota de capacidad, no una garantía de que cualquier
+partida termine. Con presupuesto 100 y sin mínimo, 31 equipos necesitan 310
+picks: los 310 Pokémon más baratos suman 3.072 y el máximo permitido es 3.100,
+así que 31 caben. Con 32 equipos hacen falta 320 picks: los 320 más baratos
+suman 3.255 y el máximo sería 3.200, así que 32 no caben sin subir el
+presupuesto o recortar la lista. El máximo recomendado se recalcula con la
+lista activa, el presupuesto y el mínimo; un mínimo opcional reduce la
+capacidad porque exige que los picks más caros también lleguen a ese umbral.
 
 ### `types`
 
@@ -167,7 +174,7 @@ El generador:
 4. Escribe `data/pokedex.json` con `meta`, `types` y `entries`.
 5. Valida 430 entradas, 68 Megas, 18 tipos, ids y nombres únicos, precios,
    `aliases`, `typeSets` de Oricorio, sprites, las 13 aproximaciones y el tope
-   de 38 participantes.
+   de 31 participantes.
 
 `--check` no escribe nada: reconstruye el JSON esperado y falla si el archivo
 versionado no coincide con las fuentes. Es la comprobación que debe pasar antes

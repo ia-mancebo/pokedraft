@@ -116,6 +116,27 @@ Los ficheros de `tests/` no se publican en Pages.
       a los participantes actuales se rechaza.
 - [ ] `start_draft` rechaza una liga que ya no cabe en el recomendado.
 
+### Presupuesto y plazas (UI)
+
+- [ ] Crear liga con presupuesto 100, mínimo vacío y máximo rellenado con el
+      recomendado (31 con la lista actual); el diálogo muestra «Recomendado: 31».
+- [ ] Cambiar presupuesto o mínimo en «Crear liga» recalcula el recomendado tras
+      el debounce y actualiza el máximo solo si no se ha tocado; si el máximo
+      escrito supera el recomendado aparece el aviso rojo antes de guardar.
+- [ ] Un recomendado menor que 8 bloquea la creación con error rojo.
+- [ ] Editar presupuesto, mínimo y máximo desde la tarjeta «Presupuesto y
+      plazas» en inscripción; al guardar se refresca y se usa el recomendado
+      devuelto por el backend.
+- [ ] Bajar el máximo por debajo de los participantes actuales o dejar el
+      recomendado por debajo de ellos bloquea con un mensaje que explica subir
+      el presupuesto o ajustar el mínimo/lista; el error del backend aparece
+      inline y en toast.
+- [ ] Al abrir el draft, la tarjeta pasa a solo lectura con el resumen y «Los
+      ajustes quedan bloqueados al abrir el draft.».
+- [ ] Con identidad de participante o turno de admin, la lista y el draft
+      muestran el chip de saldo (`68 pts de saldo · Nombre · 32/100`) y se pone
+      rojo si el saldo es negativo.
+
 ### Inscripción y draft
 
 - [ ] Crear liga copia solo las entradas activas a `league_entries` y congela

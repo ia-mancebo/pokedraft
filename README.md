@@ -51,6 +51,8 @@ puede jugar hasta conectar el proyecto.
    supabase/migrations/0003_functions.sql
    supabase/migrations/0004_realtime.sql
    supabase/migrations/0005_recovery.sql
+   supabase/migrations/0006_master_list.sql
+   supabase/migrations/0007_master_rpcs.sql
    supabase/seed.sql
    ```
 

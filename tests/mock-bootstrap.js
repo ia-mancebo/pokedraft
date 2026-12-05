@@ -64,6 +64,7 @@
       let picks = [];
       let entries = [];
       let history = [];
+      const leagueSettings = { budget: 100, min_spend: null, max_participants: 31 };
 
       const rpcResults = {};
 
@@ -120,7 +121,8 @@
           let pool;
           if (isFinal) {
             pool = entries
-              .filter((entry) => entry.price >= 8 && entry.price <= 13)
+              .filter((entry) => entry.price >= 6 && entry.price <= 12)
+              .sort((a, b) => a.price - b.price)
               .slice(0, pickCount);
           } else {
             pool = entries
@@ -193,9 +195,9 @@
           phase: "normal",
           paused: false,
           rounds: 10,
-          budget: 120,
-          min_spend: 100,
-          max_participants: 38,
+          budget: leagueSettings.budget,
+          min_spend: leagueSettings.min_spend,
+          max_participants: leagueSettings.max_participants,
           data_version: "2026-12-05",
           current_pick_number: isDraft ? picks.length + 1 : 1,
           created_at: new Date(Date.now() - 86400000).toISOString(),
@@ -205,13 +207,119 @@
         };
       }
 
+      function bodyOf(init) {
+        try {
+          return typeof init.body === "string" ? JSON.parse(init.body) : {};
+        } catch (error) {
+          return {};
+        }
+      }
+
+      function normalizeMin(value) {
+        if (value === null || value === undefined) return null;
+        const number = Number(value);
+        return Number.isInteger(number) && number > 0 ? number : null;
+      }
+
+      function recommendedMax(budget, minSpend, rounds) {
+        if (!Number.isInteger(budget) || budget <= 0 || !Number.isInteger(rounds) || rounds <= 0) return 0;
+        if (minSpend !== null && (!Number.isInteger(minSpend) || minSpend < 0 || minSpend > budget)) return 0;
+        const prices = entries.map((entry) => entry.price).sort((a, b) => a - b);
+        const max = Math.min(100, Math.floor(prices.length / rounds));
+        if (max < 1) return 0;
+        const descending = [...prices].reverse();
+        for (let p = max; p >= 1; p -= 1) {
+          const needed = p * rounds;
+          const cheapest = prices.slice(0, needed).reduce((sum, price) => sum + price, 0);
+          const priciest = descending.slice(0, needed).reduce((sum, price) => sum + price, 0);
+          if (cheapest <= p * budget && (minSpend === null || priciest >= p * minSpend)) return p;
+        }
+        return 0;
+      }
+
+      function settingsError(message) {
+        return { __error: { status: 400, message } };
+      }
+
       function responseFor(url, init) {
         const accept = String(init?.headers?.Accept || init?.headers?.accept || "");
         const objectMode = accept.includes("vnd.pgrst.object+json");
         const path = url.pathname.replace(/^\/rest\/v1\//, "");
 
         if (path === "rpc/inspect_invite") {
-          return { valid: true, league_id: leagueId, league_name: "Liga de los Martes", status: state, participants: participants.length, max_participants: 38, min_participants: 8 };
+          return { valid: true, league_id: leagueId, league_name: "Liga de los Martes", status: state, participants: participants.length, max_participants: leagueSettings.max_participants, min_participants: 8 };
+        }
+        if (path === "rpc/recommended_max_participants") {
+          const body = bodyOf(init);
+          const budget = Number(body.p_budget);
+          const rounds = Number(body.p_rounds) || 10;
+          const min = normalizeMin(body.p_min_spend);
+          return recommendedMax(budget, min, rounds);
+        }
+        if (path === "rpc/admin_update_league_settings") {
+          if (state !== "registration") {
+            return settingsError("Los ajustes solo se pueden cambiar durante la inscripción.");
+          }
+          const body = bodyOf(init);
+          const budget = body.p_budget === null || body.p_budget === undefined ? leagueSettings.budget : Number(body.p_budget);
+          if (!Number.isInteger(budget) || budget <= 0) {
+            return settingsError("El presupuesto debe ser mayor que 0.");
+          }
+          const min = normalizeMin(body.p_min_spend);
+          if (min !== null && min > budget) {
+            return settingsError(`El mínimo debe estar entre 0 y el presupuesto (${budget}).`);
+          }
+          const max = body.p_max_participants === null || body.p_max_participants === undefined
+            ? leagueSettings.max_participants
+            : Number(body.p_max_participants);
+          if (!Number.isInteger(max) || max < 8 || max > 100) {
+            return settingsError("El máximo de participantes debe estar entre 8 y 100.");
+          }
+          if (max < participants.length) {
+            return settingsError(`El máximo no puede ser menor que los participantes actuales (${participants.length}).`);
+          }
+          const recommended = recommendedMax(budget, min, 10);
+          if (participants.length > recommended) {
+            return settingsError(`Con ${participants.length} participantes, la lista y el presupuesto actuales no dan capacidad (máximo recomendado: ${recommended}). Ajusta el presupuesto o la lista antes de continuar.`);
+          }
+          leagueSettings.budget = budget;
+          leagueSettings.min_spend = min;
+          leagueSettings.max_participants = max;
+          return { league: leagueRow(), recommended_max_participants: recommended };
+        }
+        if (path === "rpc/create_league") {
+          const body = bodyOf(init);
+          const budget = body.p_budget === null || body.p_budget === undefined ? 100 : Number(body.p_budget);
+          if (!Number.isInteger(budget) || budget <= 0) {
+            return settingsError("El presupuesto debe ser mayor que 0.");
+          }
+          const min = normalizeMin(body.p_min_spend);
+          if (min !== null && min > budget) {
+            return settingsError(`El mínimo debe estar entre 0 y el presupuesto (${budget}).`);
+          }
+          const recommended = recommendedMax(budget, min, 10);
+          if (recommended < 8) {
+            return settingsError(`La lista activa y el presupuesto no dan capacidad para 8 participantes (máximo recomendado: ${recommended}).`);
+          }
+          const max = body.p_max_participants === null || body.p_max_participants === undefined
+            ? recommended
+            : Number(body.p_max_participants);
+          if (!Number.isInteger(max) || max < 8 || max > 100) {
+            return settingsError("El máximo de participantes debe estar entre 8 y 100.");
+          }
+          leagueSettings.budget = budget;
+          leagueSettings.min_spend = min;
+          leagueSettings.max_participants = max;
+          return {
+            league_id: leagueId,
+            name: body.p_name || "Liga de los Martes",
+            season: body.p_season || null,
+            token: "demo-token-1234",
+            budget,
+            min_spend: min,
+            max_participants: max,
+            recommended_max_participants: recommended,
+          };
         }
         if (path === "rpc/make_pick") {
           try {

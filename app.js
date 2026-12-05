@@ -1360,7 +1360,7 @@ function renderRegistrationPage() {
         <div class="registration-list-head">
           <div>
             <p class="eyebrow"><span class="dot"></span>La lista</p>
-            <h2 id="registration-list-title">${S.entries.length} Pokémon. Precios congelados.</h2>
+            <h2 id="registration-list-title">${S.entries.length} Pokémon. Precios de esta liga.</h2>
           </div>
           <p>Puedes explorarla antes de que empiece el draft. Los favoritos se guardan en este navegador.</p>
         </div>
@@ -1787,7 +1787,7 @@ function renderToolbar() {
           </div>
         </div>
         <div class="filter-row filter-row--bottom">
-          <span class="form-hint">Los precios están congelados para esta liga.${S.league ? ` Presupuesto ${escapeHTML(budgetRangeLabel(config))}${config.minSpend === null ? " (sin mínimo)" : ""}.` : ""}</span>
+          <span class="form-hint">${S.league?.status === "registration" ? "El admin puede ajustar precios y entradas hasta abrir el draft." : "Los precios están congelados para esta liga."}${S.league ? ` Presupuesto ${escapeHTML(budgetRangeLabel(config))}${config.minSpend === null ? " (sin mínimo)" : ""}.` : ""}</span>
           <button class="filter-clear" id="clear-filters" type="button" data-action="clear-filters"${hasActiveFilters() ? "" : " hidden"}>${icon("close")} Limpiar filtros</button>
         </div>
       </div>
@@ -1797,7 +1797,7 @@ function renderToolbar() {
 
 function renderPool(withHeading = true) {
   if (!S.entries.length) {
-    return '<div class="empty-state"><span class="empty-state__mark">' + icon("search") + "</span><h3>No hay datos de la lista</h3><p>Ejecuta <code>python tools/build_seed_sql.py</code> y aplica el seed.</p></div>";
+    return '<div class="empty-state"><span class="empty-state__mark">' + icon("search") + "</span><h3>No hay datos de la lista</h3><p>Comprueba que la lista maestra tenga entradas activas en Supabase.</p></div>";
   }
   const filtered = getFilteredEntries();
   const { favorites, rest } = splitPool(filtered);
@@ -2300,7 +2300,7 @@ function renderRulesPage() {
         </article>
         <article class="rule">
           <h2>La lista congelada</h2>
-          <p>Los precios, tipos y sprites se copian al crear la liga. No cambian a mitad del draft, ni siquiera si se actualiza la lista maestra entre temporadas.</p>
+          <p>Los precios, tipos y sprites se copian al crear la liga. El admin puede ajustar esa copia durante la inscripción; al abrir el draft se congela y ya no cambia, ni siquiera si después se edita la lista maestra.</p>
         </article>
         <article class="rule">
           <h2>Edición del admin</h2>
@@ -3321,7 +3321,7 @@ function renderAdminPage() {
       <div class="admin-layout">
         <section class="admin-card admin-card--wide">
           <div class="admin-card__head"><h2>Empezar</h2><span>Una liga a la vez</span></div>
-          <p class="danger-copy">Crea la liga y comparte el enlace de invitación. Al crearla se copia la lista maestra y se congelan sus precios para toda la temporada.</p>
+          <p class="danger-copy">Crea la liga y comparte el enlace de invitación. Al crearla se copia la lista maestra; sus precios se pueden ajustar durante la inscripción y se congelan al abrir el draft.</p>
           <div class="admin-actions">
             <button class="btn btn--green btn--small" type="button" data-action="new-league">Crear liga ${icon("arrow-right")}</button>
             <a class="btn btn--ghost btn--small" href="#/draft">Ver la lista</a>
@@ -4357,7 +4357,7 @@ function openNewLeagueDialog() {
         </div>
         <p class="capacity-note" data-settings-recommended>Calculando recomendado…</p>
         <p class="capacity-warning" data-settings-warning hidden></p>
-        <p class="form-hint">Se copiará la lista maestra actual (${masterCounts().entryCount} entradas) y se congelarán sus precios. La liga empieza en inscripción.</p>
+        <p class="form-hint">Se copiará la lista maestra actual (${masterCounts().entryCount} entradas); podrás ajustar sus precios durante la inscripción y se congelarán al abrir el draft.</p>
         <p class="form-error modal__error" id="league-error" hidden></p>
       </form>
     `,

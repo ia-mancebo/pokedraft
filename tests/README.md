@@ -168,8 +168,8 @@ Los ficheros de `tests/` no se publican en Pages.
 
 ### Inscripción y draft
 
-- [ ] Crear liga copia solo las entradas activas a `league_entries` y congela
-      precios.
+- [ ] Crear liga copia solo las entradas activas a `league_entries`; los precios
+      se pueden ajustar en inscripción y se congelan al abrir el draft.
 - [ ] El enlace admite altas; sin token o con token regenerado no.
 - [ ] Nombre duplicado (mayúsculas/tildes) se rechaza.
 - [ ] Con menos de 8 no se puede abrir el draft; con 8 sí.

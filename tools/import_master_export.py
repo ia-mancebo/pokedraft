@@ -462,7 +462,7 @@ def build_seed_sql(export: dict) -> str:
         "-- Draft Nacional Dobles — seed generado por tools/import_master_export.py.",
         f"-- dataVersion: {export['dataVersion']}",
         f"-- entries: {len(entries)} ({active} activas · {retired} retiradas) · sha256: {digest}",
-        "-- Bootstrap: solo sobre una base nueva. No editar a mano.",
+        "-- Bootstrap: solo sobre una base nueva; no reejecutar en producción. No editar a mano.",
         "",
         "do $$",
         "begin",

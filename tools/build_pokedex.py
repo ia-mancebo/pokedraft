@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Build and validate the definitive draft data.
+"""Build and validate the original draft-data snapshot (legacy/bootstrap).
+
+The app's source of truth is ``public.entries`` in Supabase; this script only
+rebuilds the checked-in snapshot from the original spreadsheet and the type
+research. Use ``tools/import_master_export.py`` when the list has been edited
+from ``/admin``.
 
 Sources
 -------
-- ``init/lista_pokemon.xlsx``: authoritative order, original names and prices.
+- ``init/lista_pokemon.xlsx``: original order, names and prices. Legacy input,
+  not the app's source of truth.
 - ``.scratch/pokemon-draft/research/pokemon-types.json``: canonical names,
   types, ``isMega`` and ``baseSpecies`` after the ticket 03 corrections.
 - ``assets/sprites``: checked-in sprites. The prototype sprite folder is only

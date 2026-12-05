@@ -1,7 +1,7 @@
 -- Draft Nacional Dobles — seed generado por tools/import_master_export.py.
 -- dataVersion: 2026-12-05
 -- entries: 430 (430 activas · 0 retiradas) · sha256: 40ebe9008e4779e55593eacf40aed024a899281a55b1a5c8defa2be037a53cf1
--- Bootstrap: solo sobre una base nueva. No editar a mano.
+-- Bootstrap: solo sobre una base nueva; no reejecutar en producción. No editar a mano.
 
 do $$
 begin

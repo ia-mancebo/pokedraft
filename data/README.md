@@ -1,9 +1,12 @@
-# Datos definitivos de la app
+# Datos de la app
 
-`data/pokedex.json` es el snapshot/bootstrap de la lista maestra que usa la app
-para validar y sembrar `public.entries` en Supabase. La fuente de verdad es la
-tabla `public.entries`; el JSON se conserva como respaldo reproducible y como
-punto de partida. La app copia y congela esa lista por liga.
+`data/pokedex.json` es el catálogo de tipos y el snapshot/bootstrap de la lista
+maestra. La fuente de verdad es la tabla `public.entries` en Supabase: la app
+solo usa el JSON para `types` y meta de formato; los precios y las entradas se
+leen de la base de datos. El JSON se conserva como snapshot reproducible de las
+activas y punto de partida para una base nueva. El export de `/admin` es el
+respaldo completo (activas y retiradas); `supabase/seed.sql` incluye también las
+retiradas y el JSON guarda solo las activas.
 Contiene solo datos de la lista: no hay liga, participantes, picks,
 tokens ni estado de demo.
 El `data.js` del prototipo (`.scratch/pokemon-draft/prototypes/draft-ui/`) es
@@ -13,10 +16,12 @@ solo para la demo y no debe importarse en la app.
 
 | Archivo | Papel |
 | --- | --- |
-| `data/pokedex.json` | Snapshot/bootstrap y contrato de datos; la fuente de verdad es `public.entries`. |
+| `data/pokedex.json` | Catálogo de tipos y snapshot/bootstrap de las entradas activas. |
+| `supabase/seed.sql` | Bootstrap de `entries` + `dataset_meta`; incluye retiradas y aborta si la tabla ya tiene filas. |
 | `assets/sprites/*.png` | 422 sprites únicos para las 430 entradas. |
-| `tools/build_pokedex.py` | Genera y valida el JSON. |
-| `init/lista_pokemon.xlsx` | Fuente maestra de orden, nombres originales y precios. |
+| `tools/import_master_export.py` | Principal: regenera el JSON y el seed desde el export de `/admin`. |
+| `tools/build_pokedex.py` | Legado/bootstrap: genera y valida el JSON desde la xlsx. |
+| `init/lista_pokemon.xlsx` | Legado: hoja original de orden, nombres y precios; solo para reconstruir el bootstrap. |
 | `.scratch/pokemon-draft/research/pokemon-types.json` | Nombres canónicos, tipos, Megas y especies base del ticket 03. |
 
 ## Contrato
@@ -29,7 +34,7 @@ solo para la demo y no debe importarse en la app.
 | `dataVersion` | texto | `2026-12-05`; cambia si cambia la lista. |
 | `product` | texto | `Draft Nacional Dobles`. |
 | `format` | texto | `National Dex Doubles`. |
-| `source` | texto | `init/lista_pokemon.xlsx`. |
+| `source` | texto | Origen histórico del snapshot (`init/lista_pokemon.xlsx`); no es la fuente de verdad. |
 | `spriteSource` | texto | Origen de los sprites. |
 | `entryCount` | entero | `430`. |
 | `megaCount` | entero | `68`. |
@@ -49,6 +54,9 @@ suman 3.255 y el máximo sería 3.200, así que 32 no caben sin subir el
 presupuesto o recortar la lista. El máximo recomendado se recalcula con la
 lista activa, el presupuesto y el mínimo; un mínimo opcional reduce la
 capacidad porque exige que los picks más caros también lleguen a ese umbral.
+En ejecución, la app pide el recomendado a `recommended_max_participants` con la
+lista y los ajustes de cada liga; los valores `maxParticipants` y
+`recommendedMaxParticipants` del JSON son solo los del snapshot.
 
 ### `types`
 
@@ -161,12 +169,25 @@ estilo». Para el resto de entradas no existe `typeSets`; el cliente puede usar
 
 ## Regenerar y validar
 
+El camino principal parte del export de `/admin`:
+
+```bash
+python tools/import_master_export.py export.json
+python tools/import_master_export.py export.json --check
+```
+
+Genera `data/pokedex.json` con las activas y `supabase/seed.sql` con todas,
+incluidas las retiradas y su `retired_at`. El seed lleva una guarda que impide
+aplicarlo sobre una base con `public.entries` no vacía.
+
+El pipeline legado reconstruye el snapshot original desde la xlsx:
+
 ```bash
 python tools/build_pokedex.py
 python tools/build_pokedex.py --check
 ```
 
-El generador:
+El generador legado:
 
 1. Lee las 431 filas de la hoja y las alinea con el informe de tipos.
 2. Aplica las correcciones del ticket 03 y elimina el Dodrio de 10.
@@ -178,7 +199,9 @@ El generador:
 
 `--check` no escribe nada: reconstruye el JSON esperado y falla si el archivo
 versionado no coincide con las fuentes. Es la comprobación que debe pasar antes
-de publicar.
+de publicar. Para el seed, `python tools/build_seed_sql.py --check` comprueba
+que coincide con el JSON; el import desde export es la vía preferida cuando la
+lista se ha editado en la app.
 
 ## Créditos
 

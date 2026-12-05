@@ -133,6 +133,19 @@
           sprite_approximate: entry.sprite_approximate,
         }));
 
+        // La copia conserva Mew en el 296 aunque la maestra ya tenga Meowth.
+        // Cubre la ficha de una entrada que solo existe en la liga.
+        const meowthCopy = entries.find((entry) => entry.entry_id === "meowth");
+        if (meowthCopy) {
+          Object.assign(meowthCopy, {
+            entry_id: "mew",
+            name: "Mew",
+            types: ["Psychic"],
+            base_species: "Mew",
+            sprite: "assets/sprites/mew.png",
+          });
+        }
+
         entryHistory = [
           {
             id: 2,

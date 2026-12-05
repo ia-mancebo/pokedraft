@@ -435,8 +435,9 @@ async function loadMasterEntries() {
   if (S.listForm && S.listForm.source === "league" && S.listForm.mode === "edit") {
     const master = masterEntryById(S.listForm.entryId);
     S.listForm.masterRetired = Boolean(master?.retiredAt);
+    S.listForm.masterMissing = !master;
     S.listForm.retiredAt = master?.retiredAt || null;
-    if (S.listForm.masterRetired) S.listForm.saveToMaster = false;
+    if (S.listForm.masterRetired || S.listForm.masterMissing) S.listForm.saveToMaster = false;
   } else if (S.listForm && S.listForm.source === "master" && S.listForm.mode === "edit") {
     S.listForm.retiredAt = masterEntryById(S.listForm.entryId)?.retiredAt || null;
   }
@@ -2529,7 +2530,7 @@ function listTabReadonly() {
 
 function leagueCopyIsAdjusted(copy) {
   const master = masterEntryById(copy.id);
-  if (!master) return true;
+  if (!master) return false;
   return copy.name !== master.name
     || copy.price !== master.price
     || copy.isMega !== master.isMega
@@ -2560,14 +2561,15 @@ function listRowMarkup(entry, tab) {
     && S.listForm.source === tab
     && S.listForm.entryId === entry.id;
   const master = tab === "league" ? masterEntryById(entry.id) : entry;
+  const detached = tab === "league" && !master;
   const retired = Boolean(master?.retiredAt);
-  const adjusted = tab === "league" && leagueCopyIsAdjusted(entry);
+  const adjusted = tab === "league" && master && leagueCopyIsAdjusted(entry);
   return `
     <button class="list-editor__row${selected ? " is-selected" : ""}${retired ? " is-retired" : ""}" id="list-row-${escapeHTML(entry.id)}" type="button" data-action="list-select" data-source="${tab}" data-id="${escapeHTML(entry.id)}">
       ${entrySprite(entry, { className: "list-editor__sprite" })}
       <span class="list-editor__rowmain">
         <strong>${escapeHTML(entry.name)}</strong>
-        <small>${escapeHTML(typeNames(entry))}${adjusted ? " · ajustada" : ""}${retired ? " · retirada" : ""}</small>
+        <small>${escapeHTML(typeNames(entry))}${detached ? " · solo en la liga" : adjusted ? " · ajustada" : ""}${retired ? " · retirada" : ""}</small>
       </span>
       ${listPriceMarkup(entry.price)}
       ${retired ? '<span class="list-editor__dot" title="Retirada de la maestra"></span>' : ""}
@@ -2712,13 +2714,18 @@ function renderListSaveControl(form) {
   if (form.source !== "league" || form.mode === "new") {
     return `<span class="list-form__note">${form.source === "league" && form.mode === "new" ? "Se creará en la maestra y se copiará a esta liga." : "Los errores del servidor se muestran en la ficha."}</span>`;
   }
-  const disabled = form.masterRetired || form.readonly;
+  const disabled = form.masterRetired || form.masterMissing || form.readonly;
+  const note = form.masterMissing
+    ? "Ya no está en la maestra: solo en esta liga."
+    : form.masterRetired
+      ? "Retirada en la maestra: solo en esta liga."
+      : "Solo en esta liga si lo desmarcas.";
   return `
     <label class="list-form__check${disabled ? " is-disabled" : ""}">
       <input type="checkbox" name="saveToMaster" ${form.saveToMaster ? "checked" : ""} ${disabled ? "disabled" : ""}>
       <span>
         <strong>Guardar también en la lista maestra</strong>
-        <small>${form.masterRetired ? "Retirada en la maestra: solo en esta liga." : "Solo en esta liga si lo desmarcas."}</small>
+        <small>${note}</small>
       </span>
     </label>
   `;
@@ -2731,6 +2738,16 @@ function renderListForm() {
   const tab = form.source;
   const readonly = form.readonly;
   const master = tab === "master" ? masterEntryById(form.entryId) : masterEntryById(form.entryId);
+  const leagueEntry = tab === "league" && form.mode === "edit"
+    ? S.entries.find((entry) => entry.id === form.entryId)
+    : null;
+  const masterMissing = Boolean(form.masterMissing);
+  const displayOrder = (tab === "league" ? leagueEntry?.order : null) ?? master?.order ?? 0;
+  const statusLabel = masterMissing
+    ? "Solo en esta liga"
+    : form.retiredAt
+      ? tab === "league" ? "Retirada en la maestra" : "Retirada"
+      : "Activa";
   const styleSets = tab === "master" ? master?.styleSets || [] : form.styleSets || master?.styleSets || [];
   const canEditTypes = !styleSets.length && !readonly;
   const title = form.mode === "new"
@@ -2760,6 +2777,7 @@ function renderListForm() {
       <div id="list-form" class="list-form">
         ${form.mode === "new" && tab === "league" ? `<div class="list-form__note-box"><strong>Se creará en la lista maestra y se copiará a esta liga.</strong> Una entrada de liga siempre nace de la maestra.</div>` : ""}
         ${form.masterRetired ? `<div class="list-form__banner is-warn">${icon("alert")}<div><strong>${escapeHTML(master?.name || values.name)} está retirada en la maestra.</strong> Esta copia de la liga sigue existiendo, pero no puedes guardar cambios en la maestra. Elige «Guardar solo en la liga» o restáurala desde la pestaña Maestra.</div></div>` : ""}
+        ${masterMissing ? `<div class="list-form__banner is-warn">${icon("alert")}<div><strong>${escapeHTML(values.name)} ya no está en la lista maestra.</strong> Esta copia se conserva en la liga, pero solo puedes guardar cambios en la liga.</div></div>` : ""}
         ${readonly ? `<div class="list-form__banner is-locked">${icon("lock")}<div><strong>Lista congelada.</strong> La liga salió de la inscripción; los campos son de solo lectura.</div></div>` : ""}
         ${errors._ ? `<div class="form-error">${icon("alert")}<span>${escapeHTML(errors._)}</span></div>` : ""}
 
@@ -2767,7 +2785,7 @@ function renderListForm() {
           ${entrySprite(preview, { className: "list-form__preview-sprite" })}
           <div>
             <h3>${escapeHTML(title)}</h3>
-            <p>${form.mode === "new" ? "Los datos se validan al guardar" : `Entrada #${String(master?.order || 0).padStart(3, "0")} · ${form.masterRetired ? "Retirada en la maestra" : "Activa"}`}</p>
+            <p>${form.mode === "new" ? "Los datos se validan al guardar" : `Entrada #${String(displayOrder).padStart(3, "0")} · ${statusLabel}`}</p>
             <div class="list-form__types">${values.types.length ? values.types.map((typeId) => typeTag(typeId)).join("") : '<span class="list-form__muted">Sin tipos</span>'}</div>
           </div>
           ${listPriceMarkup(values.price || 0)}
@@ -2868,6 +2886,7 @@ function openListForm({ mode, source, entryId = null }) {
   let styleSets = [];
   let retiredAt = null;
   let masterRetired = false;
+  let masterMissing = false;
 
   if (mode === "edit") {
     const entry = source === "master"
@@ -2890,6 +2909,7 @@ function openListForm({ mode, source, entryId = null }) {
       const master = masterEntryById(entryId);
       styleSets = master?.styleSets || entry.styleSets || [];
       masterRetired = Boolean(master?.retiredAt);
+      masterMissing = !master;
       retiredAt = master?.retiredAt || null;
     }
   }
@@ -2906,8 +2926,9 @@ function openListForm({ mode, source, entryId = null }) {
     values,
     errors: {},
     readonly,
-    saveToMaster: source === "league" && mode === "edit" && !masterRetired,
+    saveToMaster: source === "league" && mode === "edit" && !masterRetired && !masterMissing,
     masterRetired,
+    masterMissing,
     retiredAt,
     styleSets,
     originalSprite: values.sprite,

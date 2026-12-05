@@ -72,7 +72,9 @@ arnés corre como superusuario y usa un hash de prueba en vez de pgcrypto.
   (cualquier otro devuelve error).
 - `&admin=1` · sesión de admin simulada. `#/admin` muestra el editor de listas
   con pestañas Liga/Maestra; Magikarp está retirada en la maestra pero sigue en
-  la copia de la liga para probar el aviso y «Quitar de la liga».
+  la copia de la liga para probar el aviso y «Quitar de la liga». La copia
+  conserva Mew en el 296 sin entrada en la maestra: su ficha debe mostrar
+  «Solo en esta liga» y el checkbox de la maestra desactivado.
 - `?noleague=1&admin=1#/admin` · sin liga activa: solo la pestaña Maestra y el
   bloque de crear liga.
 

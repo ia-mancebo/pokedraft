@@ -78,28 +78,116 @@
       `);
       log("PGlite listo · stubs de auth/extensions creados");
 
+      let rows;
+
       for (const path of [
         "../supabase/migrations/0001_schema.sql",
         "../supabase/migrations/0002_rls.sql",
         "../supabase/migrations/0003_functions.sql",
         "../supabase/migrations/0004_realtime.sql",
         "../supabase/migrations/0005_recovery.sql",
-        "../supabase/seed.sql",
       ]) {
         await execFile(db, path, { stripExtensions: path.endsWith("0001_schema.sql") });
         log(`OK ${path}`);
       }
 
-      let rows = await query(db, "select count(*)::int as n from public.entries");
+      // Simula una base con el dataset anterior para probar la sustitución de
+      // Mew: 0006 la detecta, la registra en entry_history y deja Meowth.
+      await query(
+        db,
+        "insert into public.entries (id, name, entry_order, price, types, is_mega, base_species, aliases, sprite, sprite_approximate) values ('mew', 'Mew', 296, 1, array['Psychic']::text[], false, 'Mew', array[]::text[], 'assets/sprites/mew.png', false)",
+      );
+
+      await execFile(db, "../supabase/migrations/0006_master_list.sql");
+      log("OK ../supabase/migrations/0006_master_list.sql");
+
+      rows = await query(db, "select * from public.entries where entry_order = 296");
+      assert(rows.length === 1 && rows[0].id === "meowth", "0006 no sustituyó Mew por Meowth");
+      assert(rows[0].price === 1 && rows[0].types.join(",") === "Normal", "Meowth con datos incorrectos");
+      rows = await query(db, "select count(*)::int as n from public.entries where id = 'mew'");
+      assert(rows[0].n === 0, "Mew sigue en entries tras 0006");
+      rows = await query(db, "select action, entry_id from public.entry_history order by id");
+      assert(rows.length === 1 && rows[0].action === "deleted" && rows[0].entry_id === "mew", "entry_history no registró el borrado de Mew");
+      log("OK 0006 · Mew borrado, Meowth en 296 y entrada en entry_history");
+
+      // La base nueva se siembra desde cero; el historial de la migración se
+      // conserva para probar su RLS más abajo. Volver a aplicar 0006 sin Mew
+      // comprueba la ruta de base vacía (el seed insertará Meowth).
+      await query(db, "delete from public.entries");
+      await execFile(db, "../supabase/migrations/0006_master_list.sql");
+      rows = await query(db, "select count(*)::int as n from public.entries");
+      assert(rows[0].n === 0, "0006 insertó datos en una base vacía");
+      let seedGuardRejected = false;
+      await execFile(db, "../supabase/seed.sql");
+      log("OK ../supabase/seed.sql");
+      try {
+        await execFile(db, "../supabase/seed.sql");
+      } catch (error) {
+        seedGuardRejected = /solo se aplica sobre una base nueva|ya tiene datos/i.test(error.message);
+      }
+      assert(seedGuardRejected, "el seed no abortó sobre una base con entradas");
+      log("OK guarda de bootstrap · el seed no se re-ejecuta");
+
+      rows = await query(db, "select count(*)::int as n from public.entries");
       assert(rows[0].n === 430, `entries: ${rows[0].n}`);
       rows = await query(db, "select count(*)::int as n from public.entries where is_mega");
       assert(rows[0].n === 68, `megas: ${rows[0].n}`);
-      log("OK seed: 430 entradas · 68 Megas");
+      rows = await query(db, "select id, name, price, types, sprite from public.entries where entry_order = 296");
+      assert(rows[0].id === "meowth" && rows[0].name === "Meowth", `orden 296: ${JSON.stringify(rows[0])}`);
+      assert(rows[0].price === 1 && rows[0].types.join(",") === "Normal", "Meowth del seed incorrecto");
+      rows = await query(db, "select count(*)::int as n from public.entries where id = 'mew'");
+      assert(rows[0].n === 0, "el seed sigue incluyendo Mew");
+      rows = await query(db, "select budget, min_spend, max_participants, recommended_max_participants from public.dataset_meta");
+      assert(rows[0].budget === 100, `presupuesto del seed: ${rows[0].budget}`);
+      assert(rows[0].min_spend === null, `mínimo del seed: ${rows[0].min_spend}`);
+      assert(rows[0].max_participants === 31, `máximo del seed: ${rows[0].max_participants}`);
+      log("OK seed: 430 entradas · 68 Megas · Meowth 296 · presupuesto 100/sin mínimo");
+
+      rows = await query(
+        db,
+        "select is_nullable from information_schema.columns where table_schema = 'public' and table_name = 'leagues' and column_name = 'min_spend'",
+      );
+      assert(rows[0].is_nullable === "YES", `leagues.min_spend nullable: ${rows[0].is_nullable}`);
+      log("OK esquema · leagues.min_spend acepta null");
+
+      // Nombre único entre activas y orden global. Una retirada puede repetir
+      // el nombre de una activa; una activa no.
+      await query(
+        db,
+        "insert into public.entries (id, name, entry_order, price, types, is_mega, base_species, aliases, sprite, sprite_approximate, retired_at) values ('retired-test', 'Magearna', 431, 1, array['Normal']::text[], false, 'Magearna', array[]::text[], null, false, now())",
+      );
+      let activeDuplicateRejected = false;
+      try {
+        await query(
+          db,
+          "insert into public.entries (id, name, entry_order, price, types, is_mega, base_species, aliases, sprite, sprite_approximate) values ('active-test', 'Magearna', 432, 1, array['Normal']::text[], false, 'Magearna', array[]::text[], null, false)",
+        );
+      } catch (error) {
+        activeDuplicateRejected = /duplicate key|unique/i.test(error.message);
+      }
+      assert(activeDuplicateRejected, "se pudo repetir el nombre de una entrada activa");
+      let orderDuplicateRejected = false;
+      try {
+        await query(
+          db,
+          "insert into public.entries (id, name, entry_order, price, types, is_mega, base_species, aliases, sprite, sprite_approximate) values ('order-test', 'Order Test', 1, 1, array['Normal']::text[], false, 'Order Test', array[]::text[], null, false)",
+        );
+      } catch (error) {
+        orderDuplicateRejected = /duplicate key|unique/i.test(error.message);
+      }
+      assert(orderDuplicateRejected, "se pudo repetir entry_order");
+      log("OK nombre único entre activas + entry_order global · retirada con nombre repetido permitida");
+
+      const adminId = "11111111-1111-4111-8111-111111111111";
+      const viewerId = "22222222-2222-4222-8222-222222222222";
+      await query(db, "insert into auth.users (id, email) values ($1, $2)", [adminId, "admin@test.local"]);
+      await query(db, "insert into auth.users (id, email) values ($1, $2)", [viewerId, "viewer@test.local"]);
+      await query(db, "insert into public.admins (user_id) values ($1)", [adminId]);
 
       await query(db, "select set_config('test.uid', '', false)");
       await query(db, "set role anon");
       rows = await query(db, "select count(*)::int as n from public.entries");
-      assert(rows[0].n === 430, `anon entries: ${rows[0].n}`);
+      assert(rows[0].n === 430, `anon entries: ${rows[0].n} (no debe ver la retirada)`);
       let secretsDenied = false;
       try {
         await query(db, "select count(*) from public.participant_secrets");
@@ -114,6 +202,13 @@
         tokensDenied = /permission denied/i.test(error.message);
       }
       assert(tokensDenied, "anon pudo leer league_invite_tokens");
+      let historyDenied = false;
+      try {
+        await query(db, "select count(*) from public.entry_history");
+      } catch (error) {
+        historyDenied = /permission denied/i.test(error.message);
+      }
+      assert(historyDenied, "anon pudo leer entry_history");
       let writeDenied = false;
       try {
         await query(db, "insert into public.picks (league_id, league_entry_id, participant_id, kind, price, created_by) values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'edit', 1, 'admin')");
@@ -122,11 +217,36 @@
       }
       assert(writeDenied, "anon pudo escribir picks directamente");
       await query(db, "reset role");
-      log("OK RLS/grant · anon lee la lista pero no secretos, tokens ni escribe");
+      log("OK RLS/grant · anon solo ve activas y no lee secretos, tokens, historial ni escribe");
 
-      const adminId = "11111111-1111-4111-8111-111111111111";
-      await query(db, "insert into auth.users (id, email) values ($1, $2)", [adminId, "admin@test.local"]);
-      await query(db, "insert into public.admins (user_id) values ($1)", [adminId]);
+      await query(db, "select set_config('test.uid', $1, false)", [viewerId]);
+      await query(db, "set role authenticated");
+      rows = await query(db, "select count(*)::int as n from public.entries");
+      assert(rows[0].n === 430, `authenticated no admin ve ${rows[0].n} entradas`);
+      rows = await query(db, "select count(*)::int as n from public.entry_history");
+      assert(rows[0].n === 0, `authenticated no admin ve ${rows[0].n} filas de historial`);
+      let historyWriteDenied = false;
+      try {
+        await query(
+          db,
+          "insert into public.entry_history (entry_id, action, summary) values ('meowth', 'updated', 'directo')",
+        );
+      } catch (error) {
+        historyWriteDenied = /permission denied/i.test(error.message);
+      }
+      assert(historyWriteDenied, "authenticated pudo escribir entry_history directamente");
+      await query(db, "reset role");
+
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      await query(db, "set role authenticated");
+      rows = await query(db, "select count(*)::int as n from public.entries");
+      assert(rows[0].n === 431, `admin ve ${rows[0].n} entradas (debe ver la retirada)`);
+      rows = await query(db, "select count(*)::int as n from public.entry_history");
+      assert(rows[0].n === 1, `admin ve ${rows[0].n} filas de historial`);
+      await query(db, "reset role");
+      log("OK RLS de entries y entry_history · admin ve retiradas e historial");
+
+      await query(db, "delete from public.entries where id = 'retired-test'");
       await query(db, "select set_config('test.uid', $1, false)", [adminId]);
 
       rows = await query(db, "select public.create_league($1, $2) as created", ["Liga Test", "Temp 1"]);
@@ -137,6 +257,17 @@
 
       rows = await query(db, "select count(*)::int as n from public.league_entries where league_id = $1", [leagueId]);
       assert(rows[0].n === 430, `league_entries: ${rows[0].n}`);
+
+      rows = await query(db, "select budget, min_spend, max_participants from public.leagues where id = $1", [leagueId]);
+      assert(rows[0].budget === 100 && rows[0].min_spend === null && rows[0].max_participants === 31, `liga: ${JSON.stringify(rows[0])}`);
+      let minCheckRejected = false;
+      try {
+        await query(db, "update public.leagues set min_spend = budget + 1 where id = $1", [leagueId]);
+      } catch (error) {
+        minCheckRejected = /check constraint|violates check/i.test(error.message);
+      }
+      assert(minCheckRejected, "leagues.min_spend aceptó un valor mayor que budget");
+      log("OK liga · presupuesto 100, sin mínimo, máximo 31 y check de mínimo");
 
       const participants = [];
       for (let i = 0; i < 8; i += 1) {
@@ -227,7 +358,8 @@
         const available = snapshot.entries.filter((entry) => !pickedIds.has(entry.id));
         const future = snapshot.league.rounds - counts - 1;
         const picksLeft = snapshot.league.rounds - counts;
-        const target = (110 - spent) / Math.max(picksLeft, 1);
+        // Sin mínimo, gastar lo mínimo posible mantiene el draft factible.
+        const target = (snapshot.league.min_spend ?? 0) / Math.max(picksLeft, 1);
         return available
           .slice()
           .sort((a, b) => Math.abs(a.price - target) - Math.abs(b.price - target) || a.entry_order - b.entry_order)
@@ -239,7 +371,8 @@
             const minFuture = futurePrices.slice(0, future).reduce((sum, price) => sum + price, 0);
             const maxFuture = [...futurePrices].reverse().slice(0, future).reduce((sum, price) => sum + price, 0);
             const after = spent + candidate.price;
-            return after + minFuture <= snapshot.league.budget && after + maxFuture >= snapshot.league.min_spend;
+            const reachesMin = snapshot.league.min_spend === null || after + maxFuture >= snapshot.league.min_spend;
+            return after + minFuture <= snapshot.league.budget && reachesMin;
           }) || null;
       }
 
@@ -274,9 +407,9 @@
         const count = teamCount(snapshot.picks, participant.participant_id);
         const spent = teamSpent(snapshot.picks, participant.participant_id);
         assert(count === 10, `${participant.name}: ${count} picks`);
-        assert(spent >= 100 && spent <= 120, `${participant.name}: ${spent} pts`);
+        assert(spent <= 100, `${participant.name}: ${spent} pts (máximo 100)`);
       }
-      log("OK draft completo · 80 picks · todos los equipos 10 picks y 100–120 pts");
+      log("OK draft completo sin mínimo · 80 picks · todos los equipos 10 picks y ≤100 pts");
 
       await query(db, "select set_config('test.uid', $1, false)", [adminId]);
       const lastPick = snapshot.picks[snapshot.picks.length - 1];

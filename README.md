@@ -88,9 +88,20 @@ enlace de recuperación (`#/recover`); el secreto anterior deja de valer.
 
 ## Datos
 
-`python tools/build_pokedex.py --check` valida la lista maestra contra
-`init/lista_pokemon.xlsx` y el informe de tipos. `python tools/build_seed_sql.py`
-regenera el seed; `--check` comprueba que está al día.
+La fuente de verdad es `public.entries` en Supabase. El admin edita la lista
+desde `/admin` y puede exportarla como JSON. Para regenerar los ficheros de
+bootstrap desde un export:
+
+```bash
+python tools/import_master_export.py export.json          # escribe ambos
+python tools/import_master_export.py export.json --check  # solo comprueba
+```
+
+`python tools/build_pokedex.py --check` y `python tools/build_seed_sql.py
+--check` validan el pipeline legado desde `init/lista_pokemon.xlsx`; se
+conservan para reconstruir el bootstrap, no como fuente de verdad. El seed
+aborta si `public.entries` ya tiene filas: la recuperación es base nueva +
+migraciones + seed.
 
 Las ligas congelan su copia en `league_entries` al crearse. Actualizar la lista
 maestra entre temporadas no altera una liga existente.

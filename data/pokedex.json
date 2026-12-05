@@ -10,11 +10,11 @@
     "megaCount": 68,
     "typeCount": 18,
     "minParticipants": 8,
-    "maxParticipants": 38,
-    "recommendedMaxParticipants": 16,
+    "maxParticipants": 31,
+    "recommendedMaxParticipants": 31,
     "rounds": 10,
-    "budget": 120,
-    "minSpend": 100
+    "budget": 100,
+    "minSpend": null
   },
   "types": [
     {
@@ -4731,17 +4731,17 @@
       "spriteApproximate": false
     },
     {
-      "id": "mew",
-      "name": "Mew",
+      "id": "meowth",
+      "name": "Meowth",
       "order": 296,
       "price": 1,
       "types": [
-        "Psychic"
+        "Normal"
       ],
       "isMega": false,
-      "baseSpecies": "Mew",
+      "baseSpecies": "Meowth",
       "aliases": [],
-      "sprite": "assets/sprites/mew.png",
+      "sprite": "assets/sprites/meowth.png",
       "spriteApproximate": false
     },
     {

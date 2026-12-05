@@ -5,13 +5,22 @@
 ```bash
 python tools/build_pokedex.py --check
 python tools/build_seed_sql.py --check
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
 - `build_pokedex.py --check` reconstruye `data/pokedex.json` desde la xlsx y el
   informe de tipos y falla si el JSON versionado no coincide: 430 entradas, 68
-  Megas, 18 tipos, precios/orden, alias, Oricorio y sprites.
+  Megas, 18 tipos, precios/orden, alias, Oricorio y sprites. Es el pipeline
+  legado/bootstrap; la fuente de verdad es `public.entries`.
 - `build_seed_sql.py --check` comprueba que `supabase/seed.sql` coincide con el
-  JSON y que tiene 430 filas.
+  JSON y que tiene 430 filas. El seed incluye la guarda que impide reejecutarlo
+  sobre una base con datos.
+- `python -m unittest discover -s tests` prueba el import/export de la lista
+  maestra: round-trip a `data/pokedex.json`, retiradas solo en el seed, mínimo
+  `null` y guarda de bootstrap.
+- `python tools/import_master_export.py export.json --check` es la herramienta
+  documentada para regenerar ambos ficheros desde el export de `/admin`; sin
+  `--check` los escribe.
 
 ### Arnés SQL con PGlite
 
@@ -19,12 +28,14 @@ Abre `http://127.0.0.1:8765/tests/sql-harness.html` con el servidor local.
 PGlite ejecuta Postgres en el navegador (WASM). El arnés crea stubs de `auth` y
 `extensions` (PGlite no trae pgcrypto) y comprueba:
 
-- las cinco migraciones y el seed;
-- 430 entradas y 68 Megas;
-- que `anon` lee la lista pero no `participant_secrets`, tokens ni escribe
+- las seis migraciones y el seed;
+- 430 entradas, 68 Megas y Meowth en el orden 296 sin Mew;
+- la sustitución de Mew registrada en `entry_history`, su RLS y el borrado;
+- nombre único solo entre activas, orden global y `min_spend` nullable;
+- que `anon` solo ve activas y no lee secretos, tokens, historial ni escribe
   tablas directamente;
 - alta de 8 participantes, nombre duplicado, cierre de inscripción y sorteo;
-- un draft completo de 80 picks con todos los equipos en 10 picks y 100–120;
+- un draft completo de 80 picks con todos los equipos en 10 picks y ≤100;
 - deshacer (reabre, pausa y libera), reponer y quitar un pick con penalización;
 - repesca en fase de penalización hasta final;
 - edición de equipo 9/10 con avisos y exclusividad obligatoria;

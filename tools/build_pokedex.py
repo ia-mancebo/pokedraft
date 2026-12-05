@@ -53,10 +53,9 @@ EXPECTED_MEGAS = 68
 EXPECTED_TYPES = 18
 EXPECTED_UNIQUE_SPRITES = 422
 MIN_PARTICIPANTS = 8
-RECOMMENDED_MAX_PARTICIPANTS = 16
 ROUNDS = 10
-BUDGET = 120
-MIN_SPEND = 100
+BUDGET = 100
+MIN_SPEND: int | None = None
 SPRITE_SOURCE = "https://play.pokemonshowdown.com/sprites/gen5/"
 
 TYPE_NAMES = {
@@ -466,14 +465,14 @@ def compute_max_participants(
     min_participants: int = MIN_PARTICIPANTS,
     rounds: int = ROUNDS,
     budget: int = BUDGET,
-    min_spend: int = MIN_SPEND,
-) -> int | None:
+    min_spend: int | None = MIN_SPEND,
+) -> int:
     """Largest team count whose cheapest/priciest picks can fit the budget.
 
-    This is a necessary capacity bound: the cheapest ``count * rounds`` picks
-    must not exceed ``count * budget`` and the priciest must reach
-    ``count * min_spend``. It is the calculation used by ticket 08 (38 teams;
-    39 is impossible). It is not a guarantee that every draft path fits.
+    This is the capacity bound used by the app: the cheapest ``count * rounds``
+    picks must not exceed ``count * budget`` and, when there is a minimum, the
+    priciest must reach ``count * min_spend``. It is the recommendation the
+    admin sees; a higher maximum can still be forced with a warning.
     """
     ordered = sorted(prices)
     max_by_entries = len(ordered) // rounds
@@ -482,15 +481,17 @@ def compute_max_participants(
         picks = count * rounds
         cheapest = sum(ordered[:picks])
         priciest = sum(ordered[-picks:])
-        if cheapest <= count * budget and priciest >= count * min_spend:
+        if cheapest <= count * budget and (
+            min_spend is None or priciest >= count * min_spend
+        ):
             best = count
+    if best is None:
+        raise SystemExit("No feasible participant count")
     return best
 
 
 def build_meta(entries: list[dict]) -> dict:
     max_participants = compute_max_participants([entry["price"] for entry in entries])
-    if max_participants is None:
-        raise SystemExit("No feasible participant count")
     return {
         "schemaVersion": SCHEMA_VERSION,
         "dataVersion": DATA_VERSION,
@@ -503,7 +504,7 @@ def build_meta(entries: list[dict]) -> dict:
         "typeCount": len(TYPE_NAMES),
         "minParticipants": MIN_PARTICIPANTS,
         "maxParticipants": max_participants,
-        "recommendedMaxParticipants": RECOMMENDED_MAX_PARTICIPANTS,
+        "recommendedMaxParticipants": max_participants,
         "rounds": ROUNDS,
         "budget": BUDGET,
         "minSpend": MIN_SPEND,
@@ -556,8 +557,8 @@ def validate_payload(payload: dict, sprite_index: dict[str, str]) -> None:
         fail(f"expected {EXPECTED_TYPES} types")
     if meta["minParticipants"] != MIN_PARTICIPANTS:
         fail("wrong minParticipants")
-    if meta["recommendedMaxParticipants"] != RECOMMENDED_MAX_PARTICIPANTS:
-        fail("wrong recommendedMaxParticipants")
+    if meta["recommendedMaxParticipants"] != meta["maxParticipants"]:
+        fail("recommendedMaxParticipants must match the capacity bound")
     if meta["rounds"] != ROUNDS:
         fail("wrong rounds")
     if meta["budget"] != BUDGET:
@@ -568,8 +569,8 @@ def validate_payload(payload: dict, sprite_index: dict[str, str]) -> None:
         [entry["price"] for entry in entries]
     ):
         fail("maxParticipants does not match the capacity bound")
-    if meta["maxParticipants"] != 38:
-        fail("expected 38 max participants with this list")
+    if meta["maxParticipants"] != 31:
+        fail("expected 31 max participants with this list")
     if meta["maxParticipants"] * meta["rounds"] > len(entries):
         fail("max participants exceed the entry pool")
     if not (

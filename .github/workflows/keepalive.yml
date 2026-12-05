@@ -1,0 +1,21 @@
+name: Mantener Supabase despierto
+
+on:
+  schedule:
+    # Dos veces por semana para no acercarse al límite de 7 días de inactividad.
+    - cron: "0 6 * * 1,4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consultar la lista
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-delay 5 \
+            "https://ccnukgwckbxglhejyrvc.supabase.co/rest/v1/entries?select=id&limit=1" \
+            -H "apikey: sb_publishable_Pkkp885upbHTNT0Gzi9HhQ_lTGi-8B_" \
+            -H "Authorization: Bearer sb_publishable_Pkkp885upbHTNT0Gzi9HhQ_lTGi-8B_"

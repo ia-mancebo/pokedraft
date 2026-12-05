@@ -28,14 +28,27 @@ Abre `http://127.0.0.1:8765/tests/sql-harness.html` con el servidor local.
 PGlite ejecuta Postgres en el navegador (WASM). El arnés crea stubs de `auth` y
 `extensions` (PGlite no trae pgcrypto) y comprueba:
 
-- las seis migraciones y el seed;
+- las siete migraciones y el seed;
 - 430 entradas, 68 Megas y Meowth en el orden 296 sin Mew;
 - la sustitución de Mew registrada en `entry_history`, su RLS y el borrado;
 - nombre único solo entre activas, orden global y `min_spend` nullable;
 - que `anon` solo ve activas y no lee secretos, tokens, historial ni escribe
   tablas directamente;
+- capacidad recomendada con la maestra y con la copia (100/31, 120/100/38,
+  30/8 y 20/3) y capacidad mínima para abrir el draft;
+- ajustes de liga: presupuesto, mínimo 0→null, máximo sobre el recomendado,
+  máximo por debajo de los participantes y presupuesto sin capacidad;
+- CRUD de maestra: alta con slug/orden, validación de precio/tipos/sprite,
+  renombrado con alias, colisión con alias activos, retirada, restauración con
+  nombre ocupado y `entry_history`;
+- «ambas» atómico: maestra y copia en una transacción, un registro en cada
+  historial y rechazo si la maestra está retirada;
+- copia de liga: alta, edición solo-liga, borrado real sin tocar la maestra,
+  precio máximo del presupuesto, solo lectura en draft y rechazo si el cambio
+  deja sin capacidad a los participantes actuales;
 - alta de 8 participantes, nombre duplicado, cierre de inscripción y sorteo;
 - un draft completo de 80 picks con todos los equipos en 10 picks y ≤100;
+- un segundo draft completo con mínimo 50 y todos los equipos en 50–100;
 - deshacer (reabre, pausa y libera), reponer y quitar un pick con penalización;
 - repesca en fase de penalización hasta final;
 - edición de equipo 9/10 con avisos y exclusividad obligatoria;
@@ -80,16 +93,41 @@ Los ficheros de `tests/` no se publican en Pages.
       participante en ese navegador.
 - [ ] Una liga archivada rechaza la recuperación aunque el secreto sea válido.
 
+### Lista maestra y capacidad
+
+- [ ] Crear una entrada desde Maestra: id slug, orden al final, tipo(s), Mega,
+      especie base y sprite por URL.
+- [ ] Renombrar añade el nombre anterior a alias; volver a un alias propio lo
+      elimina; un nombre que choca con nombre o alias activo se rechaza.
+- [ ] Retirar oculta la entrada para `anon`, la conserva para el admin y no la
+      borra de las copias de liga existentes.
+- [ ] Restaurar conserva el orden; si el nombre está ocupado, pide renombrar
+      antes.
+- [ ] Editar desde Liga con «Guardar también en la lista maestra» actualiza
+      ambas en una transacción; si falla una, no cambia la otra.
+- [ ] «Solo liga» no toca la maestra; la copia guarda el nombre anterior como
+      alias local.
+- [ ] La lista de la liga solo se edita en inscripción; en draft/final/archivada
+      las RPCs rechazan.
+- [ ] El máximo recomendado se calcula con presupuesto, mínimo y lista; se puede
+      fijar un máximo superior con aviso, pero no bajarlo de los participantes
+      actuales.
+- [ ] Un cambio de presupuesto, precio o baja de entrada que deje sin capacidad
+      a los participantes actuales se rechaza.
+- [ ] `start_draft` rechaza una liga que ya no cabe en el recomendado.
+
 ### Inscripción y draft
 
-- [ ] Crear liga copia 430 filas a `league_entries` y congela precios.
+- [ ] Crear liga copia solo las entradas activas a `league_entries` y congela
+      precios.
 - [ ] El enlace admite altas; sin token o con token regenerado no.
 - [ ] Nombre duplicado (mayúsculas/tildes) se rechaza.
 - [ ] Con menos de 8 no se puede abrir el draft; con 8 sí.
 - [ ] El orden es serpiente y cada participante tiene 10 turnos.
 - [ ] Dos pestañas en el mismo turno: solo una gana; la otra recibe error y
       recarga.
-- [ ] Un pick que rompe el rango 100–120 se rechaza también desde el admin.
+- [ ] Un pick que rompe el presupuesto o el mínimo se rechaza también desde el
+      admin.
 - [ ] Pausa bloquea al participante y no al admin.
 - [ ] Deshacer devuelve el turno, libera el Pokémon y pausa; en final reabre.
 - [ ] El botón “Quitar un pick” aparece en /draft junto a Pausar/Deshacer y abre

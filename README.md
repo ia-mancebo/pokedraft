@@ -2,7 +2,8 @@
 
 Web estática para organizar un draft participativo de Pokémon con formato
 National Dex Doubles: inscripción por enlace, 10 picks por equipo, presupuesto
-100–120 y un admin que media. La app no simula combates ni analiza coberturas.
+100 por defecto (mínimo opcional) y un admin que media. La app no simula combates
+ni analiza coberturas.
 
 - Frontend: HTML + CSS + JavaScript con módulos ES, sin build ni Node.
 - Backend: Supabase Free (Postgres, RLS, RPCs y Realtime).
@@ -17,14 +18,15 @@ app.js                router, vistas, filtros, favoritos y llamadas RPC
 styles.css            tema visual (HUD oscuro, paneles marino, borde cian)
 config.js             URL y publishable key de Supabase (rellenar)
 config.example.js     plantilla de configuración
-data/pokedex.json     lista maestra congelable por liga
+data/pokedex.json     catálogo de tipos y snapshot de la lista maestra
 assets/sprites/       422 sprites (13 Megas custom aproximadas)
 supabase/
-  migrations/         0001 esquema · 0002 RLS · 0003 RPCs · 0004 Realtime · 0005 recuperación
+  migrations/         0001 esquema · 0002 RLS · 0003 RPCs · 0004 Realtime · 0005 recuperación · 0006 lista maestra · 0007 RPCs de maestra
   seed.sql            seed generado de entries + dataset_meta
 tools/
-  build_pokedex.py    genera/valida data/pokedex.json
-  build_seed_sql.py   genera/valida supabase/seed.sql
+  import_master_export.py  genera data/pokedex.json y seed.sql desde el export del admin
+  build_pokedex.py    legado/bootstrap: genera/valida data/pokedex.json desde la xlsx
+  build_seed_sql.py   legado/bootstrap: genera/valida supabase/seed.sql
 tests/                arnés SQL (PGlite), mock de UI y checklist
 ```
 

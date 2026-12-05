@@ -100,6 +100,8 @@
 
       await execFile(db, "../supabase/migrations/0006_master_list.sql");
       log("OK ../supabase/migrations/0006_master_list.sql");
+      await execFile(db, "../supabase/migrations/0007_master_rpcs.sql");
+      log("OK ../supabase/migrations/0007_master_rpcs.sql");
 
       rows = await query(db, "select * from public.entries where entry_order = 296");
       assert(rows.length === 1 && rows[0].id === "meowth", "0006 no sustituyó Mew por Meowth");
@@ -338,13 +340,14 @@
 
       await query(db, "select set_config('test.uid', '', false)");
 
-      const state = async () => {
-        const league = (await query(db, "select * from public.leagues where id = $1", [leagueId]))[0];
-        const order = await query(db, "select * from public.league_order where league_id = $1 order by pick_number", [leagueId]);
-        const picks = await query(db, "select * from public.picks where league_id = $1 order by created_at", [leagueId]);
-        const entries = await query(db, "select * from public.league_entries where league_id = $1 order by entry_order", [leagueId]);
+      const stateFor = async (id) => {
+        const league = (await query(db, "select * from public.leagues where id = $1", [id]))[0];
+        const order = await query(db, "select * from public.league_order where league_id = $1 order by pick_number", [id]);
+        const picks = await query(db, "select * from public.picks where league_id = $1 order by created_at", [id]);
+        const entries = await query(db, "select * from public.league_entries where league_id = $1 order by entry_order", [id]);
         return { league, order, picks, entries };
       };
+      const state = () => stateFor(leagueId);
 
       const teamCount = (picks, participantId) => picks.filter((pick) => pick.participant_id === participantId && pick.kind !== "edit").length;
       const teamSpent = (picks, participantId) => picks
@@ -496,15 +499,20 @@
       assert(snapshot.order.length === 80, `orden tras reset: ${snapshot.order.length}`);
       log("OK reset_draft · conserva 8 participantes y re-sortea 80 picks");
 
-      await query(db, "select public.reset_tournament($1, $2)", [leagueId, "REINICIAR"]);
+      rows = await query(db, "select public.reset_tournament($1, $2) as reset", [leagueId, "REINICIAR"]);
+      const resetResult = rows[0].reset;
       const active = await query(db, "select * from public.leagues where status <> 'archived'");
       const archived = await query(db, "select * from public.leagues where status = 'archived'");
       assert(active.length === 1, `ligas activas tras reset_tournament: ${active.length}`);
       assert(archived.length === 1, `ligas archivadas tras reset_tournament: ${archived.length}`);
       assert(active[0].id !== leagueId, "reset_tournament reutilizó la liga");
-      const newParticipants = await query(db, "select count(*)::int as n from public.participants where league_id = $1", [active[0].id]);
+      assert(active[0].id === resetResult.league_id, "reset_tournament devolvió otra liga");
+      const newLeagueId = active[0].id;
+      const newToken = resetResult.token;
+      assert(resetResult.budget === 100 && resetResult.min_spend === null && resetResult.max_participants === 31, `ajustes heredados en reset_tournament: ${JSON.stringify(resetResult)}`);
+      const newParticipants = await query(db, "select count(*)::int as n from public.participants where league_id = $1", [newLeagueId]);
       assert(newParticipants[0].n === 0, "la liga nueva tiene participantes");
-      log("OK reset_tournament · archiva y abre liga nueva sin participantes");
+      log("OK reset_tournament · archiva, abre liga nueva con 100/sin mínimo/31 y sin participantes");
 
       const archivedCount = await query(db, "select count(*)::int as n from public.picks where league_id = $1", [leagueId]);
       assert(archivedCount[0].n === 0, "la liga archivada conserva picks del reset");
@@ -521,8 +529,500 @@
       await query(db, "reset role");
       log("OK restore_participant · liga archivada rechazada");
 
-      rows = await query(db, "select count(*)::int as n from public.league_invite_tokens");
-      assert(rows[0].n === 2, `tokens: ${rows[0].n}`);
+      // -----------------------------------------------------------------
+      // Backend del ticket 06: maestra, copia, capacidad y presupuesto
+      // -----------------------------------------------------------------
+
+      const expectError = async (action, pattern, text) => {
+        let caught = null;
+        try {
+          await action();
+        } catch (error) {
+          caught = error;
+        }
+        assert(caught && pattern.test(caught.message), `${text}: ${caught ? caught.message : "sin error"}`);
+      };
+      const hasAlias = (entry, alias) =>
+        (entry.aliases || []).some((value) => value.toLowerCase() === alias.toLowerCase());
+      const historyCount = async (entryId) =>
+        (await query(db, "select count(*)::int as n from public.entry_history where entry_id = $1", [entryId]))[0].n;
+      const leagueEntryHistoryCount = async (id) =>
+        (await query(db, "select count(*)::int as n from public.history where league_id = $1 and kind = 'entry'", [id]))[0].n;
+
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+
+      rows = await query(db, "select public.recommended_max_participants(100, null, 10) as r");
+      assert(rows[0].r === 31, `recomendado 100/sin mínimo: ${rows[0].r}`);
+      rows = await query(db, "select public.recommended_max_participants(100, 0, 10) as r");
+      assert(rows[0].r === 31, `recomendado 100/0: ${rows[0].r}`);
+      rows = await query(db, "select public.recommended_max_participants(120, 100, 10) as r");
+      assert(rows[0].r === 38, `recomendado 120/100: ${rows[0].r}`);
+      rows = await query(db, "select public.recommended_max_participants(30, null, 10) as r");
+      assert(rows[0].r === 8, `recomendado 30/sin mínimo: ${rows[0].r}`);
+      rows = await query(db, "select public.recommended_max_participants(20, null, 10) as r");
+      assert(rows[0].r === 3, `recomendado 20/sin mínimo: ${rows[0].r}`);
+      rows = await query(db, "select public.recommended_max_participants(100, null, 10, $1) as r", [newLeagueId]);
+      assert(rows[0].r === 31, `recomendado de la copia: ${rows[0].r}`);
+      log("OK recommended_max_participants · 100/31, 120/100/38, 30/8 y 20/3");
+
+      rows = await query(db, "select public.admin_update_league_settings($1, 120, 100, 35) as updated", [newLeagueId]);
+      let settings = rows[0].updated;
+      assert(settings.league.budget === 120 && settings.league.min_spend === 100 && settings.league.max_participants === 35, `ajustes: ${JSON.stringify(settings.league)}`);
+      assert(settings.recommended_max_participants === 38, `recomendado tras ajustes: ${settings.recommended_max_participants}`);
+      await expectError(
+        () => query(db, "select public.admin_update_league_settings($1, 100, 101, 31)", [newLeagueId]),
+        /mínimo/i,
+        "el mínimo mayor que el presupuesto no se rechazó",
+      );
+      log("OK admin_update_league_settings · 120/100/35 y rechazo de mínimo inválido");
+
+      const newLeagueParticipants = [];
+      for (let i = 0; i < 8; i += 1) {
+        rows = await query(db, "select public.join_draft($1, $2) as joined", [newToken, `Liga 06 ${i + 1}`]);
+        newLeagueParticipants.push(rows[0].joined);
+      }
+      log("OK join_draft en la liga nueva · 8 participantes");
+
+      await expectError(
+        () => query(db, "select public.admin_update_league_settings($1, 120, 100, 7)", [newLeagueId]),
+        /máximo/i,
+        "se pudo bajar el máximo por debajo de los participantes actuales",
+      );
+      await expectError(
+        () => query(db, "select public.admin_update_league_settings($1, 20, null, 31)", [newLeagueId]),
+        /capacidad/i,
+        "se pudo bajar el presupuesto sin capacidad para los participantes actuales",
+      );
+      rows = await query(db, "select budget, min_spend, max_participants from public.leagues where id = $1", [newLeagueId]);
+      assert(rows[0].budget === 120 && rows[0].min_spend === 100 && rows[0].max_participants === 35, `ajustes tras rechazos: ${JSON.stringify(rows[0])}`);
+      log("OK ajustes · máximo bajo participantes y presupuesto sin capacidad rechazados");
+
+      rows = await query(db, "select public.admin_update_league_settings($1, 100, 0, 50) as updated", [newLeagueId]);
+      settings = rows[0].updated;
+      assert(settings.league.budget === 100 && settings.league.min_spend === null && settings.league.max_participants === 50, `ajustes con mínimo 0: ${JSON.stringify(settings.league)}`);
+      assert(settings.recommended_max_participants === 31, `recomendado con mínimo 0: ${settings.recommended_max_participants}`);
+      rows = await query(db, "select public.admin_update_league_settings($1, 100, null, 31) as updated", [newLeagueId]);
+      assert(rows[0].updated.league.max_participants === 31, "no se restauró el máximo 31");
+      log("OK ajustes · mínimo 0 normalizado a null y máximo por encima del recomendado permitido");
+
+      rows = await query(
+        db,
+        "select public.admin_create_entry($1, $2, $3::text[], $4, $5) as created",
+        ["Testmon Alpha", 5, ["Normal"], false, ""],
+      );
+      const alpha = rows[0].created.entry;
+      assert(alpha.id === "testmon-alpha", `id de Testmon Alpha: ${alpha.id}`);
+      assert(alpha.entry_order === 431, `orden de Testmon Alpha: ${alpha.entry_order}`);
+      assert(alpha.base_species === "Testmon Alpha", `especie base: ${alpha.base_species}`);
+      assert(alpha.retired_at === null && alpha.aliases.length === 0, "Testmon Alpha nació retirada o con alias");
+      assert((await historyCount(alpha.id)) === 1, "no se registró el alta en entry_history");
+      log("OK admin_create_entry · id slug, orden al final y especie base por defecto");
+
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["testmon alpha", 5, ["Normal"], false, ""]),
+        /nombre o alias/i,
+        "se pudo crear un nombre duplicado sin distinguir mayúsculas",
+      );
+
+      rows = await query(
+        db,
+        "select public.admin_create_entry($1, $2, $3::text[], $4, $5) as created",
+        ["Testmon Beta", 6, ["Normal"], false, ""],
+      );
+      const beta = rows[0].created.entry;
+      assert(beta.id === "testmon-beta" && beta.entry_order === 432, `Testmon Beta: ${JSON.stringify(beta)}`);
+
+      rows = await query(
+        db,
+        "select public.admin_update_entry($1, $2, $3, $4::text[], $5, $6, $7, $8) as updated",
+        [beta.id, "Testmon Gamma", 7, ["Fire"], false, "", "https://example.com/gamma.png", false],
+      );
+      let gamma = rows[0].updated.entry;
+      assert(gamma.name === "Testmon Gamma" && gamma.price === 7 && gamma.types.join(",") === "Fire", `Testmon Gamma: ${JSON.stringify(gamma)}`);
+      assert(hasAlias(gamma, "Testmon Beta"), "el nombre anterior no pasó a alias");
+      assert(gamma.sprite === "https://example.com/gamma.png", `sprite: ${gamma.sprite}`);
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["testmon beta", 1, ["Normal"], false, ""]),
+        /nombre o alias/i,
+        "se pudo crear un nombre que colisiona con un alias activo",
+      );
+
+      rows = await query(
+        db,
+        "select public.admin_update_entry($1, $2, $3, $4::text[], $5, $6, $7, $8) as updated",
+        [gamma.id, "Testmon Beta", 7, ["Fire"], false, "", "https://example.com/gamma.png", false],
+      );
+      gamma = rows[0].updated.entry;
+      assert(gamma.name === "Testmon Beta", `volver al alias: ${gamma.name}`);
+      assert(!hasAlias(gamma, "Testmon Beta") && hasAlias(gamma, "Testmon Gamma"), `alias al volver: ${JSON.stringify(gamma.aliases)}`);
+      rows = await query(
+        db,
+        "select public.admin_update_entry($1, $2, $3, $4::text[], $5, $6, $7, $8) as updated",
+        [gamma.id, "Testmon Gamma", 7, ["Fire"], false, "", "https://example.com/gamma.png", false],
+      );
+      gamma = rows[0].updated.entry;
+      assert(hasAlias(gamma, "Testmon Beta"), "no se recuperó el alias Testmon Beta");
+      log("OK renombrado · alias anterior, vuelta a un alias propio y colisión con alias activo");
+
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["Precio Cero", 0, ["Normal"], false, ""]),
+        /precio/i,
+        "se aceptó precio 0",
+      );
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["Tres Tipos", 1, ["Normal", "Fire", "Water"], false, ""]),
+        /uno o dos/i,
+        "se aceptaron tres tipos",
+      );
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["Tipo Repetido", 1, ["Normal", "Normal"], false, ""]),
+        /repetir/i,
+        "se aceptó un tipo repetido",
+      );
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["Tipo Falso", 1, ["Fuego"], false, ""]),
+        /no existe/i,
+        "se aceptó un tipo fuera del catálogo",
+      );
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5, $6)", ["Sprite Malo", 1, ["Normal"], false, "", "ftp://example.com/x.png"]),
+        /sprite/i,
+        "se aceptó un sprite que no es http(s) ni ruta relativa",
+      );
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["Mega Sin Base", 1, ["Normal"], true, ""]),
+        /Mega/i,
+        "se aceptó una Mega sin especie base",
+      );
+      log("OK validaciones · precio, tipos, sprite y especie base de Mega");
+
+      rows = await query(db, "select public.admin_retire_entry($1) as retired", [alpha.id]);
+      let alphaRetired = rows[0].retired.entry;
+      assert(alphaRetired.retired_at !== null, "la retirada no marcó retired_at");
+      await expectError(
+        () => query(db, "select public.admin_retire_entry($1)", [alpha.id]),
+        /ya está retirada/i,
+        "se pudo retirar dos veces",
+      );
+      rows = await query(
+        db,
+        "select public.admin_update_entry($1, $2, $3, $4::text[], $5, $6, $7, $8) as updated",
+        [alpha.id, "Testmon Alpha", 6, ["Normal"], false, "", null, false],
+      );
+      alphaRetired = rows[0].updated.entry;
+      assert(alphaRetired.retired_at !== null && alphaRetired.price === 6, "no se pudo editar una entrada retirada");
+      assert((await historyCount(alpha.id)) === 3, `historial de Alpha: ${await historyCount(alpha.id)}`);
+
+      rows = await query(
+        db,
+        "select public.admin_create_entry($1, $2, $3::text[], $4, $5) as created",
+        ["Testmon Alpha", 5, ["Normal"], false, ""],
+      );
+      const alphaDuplicate = rows[0].created.entry;
+      assert(alphaDuplicate.id === "testmon-alpha-2", `id del duplicado: ${alphaDuplicate.id}`);
+      await expectError(
+        () => query(db, "select public.admin_restore_entry($1)", [alpha.id]),
+        /nombre o alias/i,
+        "se restauró una entrada con el nombre ocupado",
+      );
+      rows = await query(
+        db,
+        "select public.admin_update_entry($1, $2, $3, $4::text[], $5, $6, $7, $8) as updated",
+        [alphaDuplicate.id, "Testmon Delta", 5, ["Normal"], false, "", null, false],
+      );
+      assert(rows[0].updated.entry.name === "Testmon Delta", "no se renombró el duplicado");
+      await query(db, "select public.admin_retire_entry($1)", [alphaDuplicate.id]);
+      rows = await query(db, "select public.admin_restore_entry($1) as restored", [alpha.id]);
+      const alphaRestored = rows[0].restored.entry;
+      assert(alphaRestored.retired_at === null && alphaRestored.price === 6, "no se restauró Alpha con sus cambios");
+      assert(alphaRestored.entry_order === 431, `el orden cambió al restaurar: ${alphaRestored.entry_order}`);
+      await expectError(
+        () => query(db, "select public.admin_restore_entry($1)", [alpha.id]),
+        /no está retirada/i,
+        "se restauró una entrada activa",
+      );
+      log("OK retirada/restauración · edición de retirada, nombre ocupado y orden conservado");
+
+      rows = await query(
+        db,
+        "select public.admin_create_entry($1, $2, $3::text[], $4, $5, $6, $7, $8) as created",
+        ["Testmon Liga", 5, ["Water"], false, "", null, false, newLeagueId],
+      );
+      const liga = rows[0].created.entry;
+      const ligaCopy = rows[0].created.league_entry;
+      assert(Boolean(ligaCopy) && ligaCopy.entry_id === liga.id, "create_entry no copió a la liga");
+      assert(ligaCopy.name === "Testmon Liga" && ligaCopy.price === 5, `copia inicial: ${JSON.stringify(ligaCopy)}`);
+      log("OK admin_create_entry con liga · maestra y copia en una transacción");
+
+      rows = await query(
+        db,
+        "select public.admin_update_entry($1, $2, $3, $4::text[], $5, $6, $7, $8) as updated",
+        [liga.id, "Testmon Liga Master", 6, ["Water"], false, "", null, false],
+      );
+      const ligaMaster = rows[0].updated.entry;
+      assert(ligaMaster.name === "Testmon Liga Master" && hasAlias(ligaMaster, "Testmon Liga"), "la maestra no renombró con alias");
+      rows = await query(db, "select name, price from public.league_entries where league_id = $1 and entry_id = $2", [newLeagueId, liga.id]);
+      assert(rows[0].name === "Testmon Liga" && rows[0].price === 5, "editar la maestra tocó la copia de la liga");
+      log("OK editar maestra · no toca la copia existente");
+
+      const entryHistoryBefore = await historyCount(liga.id);
+      const leagueHistoryBefore = await leagueEntryHistoryCount(newLeagueId);
+      rows = await query(
+        db,
+        "select public.admin_update_league_entry($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10) as updated",
+        [newLeagueId, liga.id, "Testmon Liga Both", 7, ["Water", "Flying"], false, "Testmon Liga", "https://example.com/both.png", false, true],
+      );
+      let both = rows[0].updated;
+      assert(both.league_entry.name === "Testmon Liga Both" && both.league_entry.price === 7, `copia ambas: ${JSON.stringify(both.league_entry)}`);
+      assert(both.entry.name === "Testmon Liga Both" && both.entry.price === 7, `maestra ambas: ${JSON.stringify(both.entry)}`);
+      assert(hasAlias(both.entry, "Testmon Liga") && hasAlias(both.entry, "Testmon Liga Master"), `alias maestra ambas: ${JSON.stringify(both.entry.aliases)}`);
+      assert(both.league_entry.aliases.join("|") === both.entry.aliases.join("|"), "la copia no quedó espejo de los alias de la maestra");
+      assert((await historyCount(liga.id)) === entryHistoryBefore + 1, "ambas no dejó un registro en entry_history");
+      assert((await leagueEntryHistoryCount(newLeagueId)) === leagueHistoryBefore + 1, "ambas no dejó un registro en history");
+      log("OK «ambas» · maestra y copia actualizadas con un registro en cada historial");
+
+      await expectError(
+        () => query(
+          db,
+          "select public.admin_update_league_entry($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10)",
+          [newLeagueId, liga.id, "Testmon Alpha", 8, ["Water"], false, "Testmon Liga", null, false, true],
+        ),
+        /nombre o alias/i,
+        "«ambas» aceptó un nombre de maestra ocupado",
+      );
+      rows = await query(db, "select name, price from public.league_entries where league_id = $1 and entry_id = $2", [newLeagueId, liga.id]);
+      assert(rows[0].name === "Testmon Liga Both" && rows[0].price === 7, "el fallo de la maestra dejó la copia modificada");
+      rows = await query(db, "select name from public.entries where id = $1", [liga.id]);
+      assert(rows[0].name === "Testmon Liga Both", "el fallo de «ambas» modificó la maestra");
+      await expectError(
+        () => query(
+          db,
+          "select public.admin_update_league_entry($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10)",
+          [newLeagueId, liga.id, "Testmon Liga Both", 101, ["Water"], false, "Testmon Liga", null, false, false],
+        ),
+        /precio/i,
+        "la copia aceptó un precio mayor que el presupuesto",
+      );
+      log("OK «ambas» atómico y precio máximo de la copia");
+
+      await query(db, "select public.admin_retire_entry($1)", [liga.id]);
+      await expectError(
+        () => query(
+          db,
+          "select public.admin_update_league_entry($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10)",
+          [newLeagueId, liga.id, "Testmon Liga Both", 8, ["Water"], false, "Testmon Liga", null, false, true],
+        ),
+        /retirada/i,
+        "«ambas» guardó en una maestra retirada",
+      );
+      rows = await query(
+        db,
+        "select public.admin_update_league_entry($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10) as updated",
+        [newLeagueId, liga.id, "Testmon Solo Liga", 9, ["Water"], false, "Testmon Liga", "https://example.com/solo.png", false, false],
+      );
+      const soloCopy = rows[0].updated.league_entry;
+      assert(soloCopy.name === "Testmon Solo Liga" && soloCopy.price === 9, `edición solo liga: ${JSON.stringify(soloCopy)}`);
+      assert(hasAlias(soloCopy, "Testmon Liga Both"), "la copia no guardó su nombre anterior como alias");
+      rows = await query(db, "select name, retired_at from public.entries where id = $1", [liga.id]);
+      assert(rows[0].name === "Testmon Liga Both" && rows[0].retired_at !== null, "la edición solo liga tocó la maestra");
+      await query(db, "select public.admin_restore_entry($1)", [liga.id]);
+      log("OK master retirada · «solo liga» permitido y aliases locales");
+
+      rows = await query(
+        db,
+        "select public.admin_create_entry($1, $2, $3::text[], $4, $5) as created",
+        ["Solo Maestra", 1, ["Grass"], false, ""],
+      );
+      const soloMaster = rows[0].created.entry;
+      rows = await query(db, "select public.admin_add_league_entry($1, $2) as added", [newLeagueId, soloMaster.id]);
+      assert(rows[0].added.league_entry.entry_id === soloMaster.id, "no se añadió la entrada a la liga");
+      rows = await query(db, "select public.admin_remove_league_entry($1, $2) as removed", [newLeagueId, soloMaster.id]);
+      assert(rows[0].removed.removed === true, "no se quitó la entrada de la liga");
+      rows = await query(db, "select count(*)::int as n from public.entries where id = $1", [soloMaster.id]);
+      assert(rows[0].n === 1, "quitar de la liga borró la maestra");
+      await query(db, "select public.admin_retire_entry($1)", [soloMaster.id]);
+      await expectError(
+        () => query(db, "select public.admin_add_league_entry($1, $2)", [newLeagueId, soloMaster.id]),
+        /retirada/i,
+        "se añadió a la liga una entrada retirada",
+      );
+      await query(db, "select public.admin_restore_entry($1)", [soloMaster.id]);
+      log("OK add/remove de liga · borrado real de la copia sin tocar la maestra");
+
+      rows = await query(
+        db,
+        "select public.admin_create_entry($1, $2, $3::text[], $4, $5) as created",
+        ["Caro Test", 999, ["Dragon"], false, ""],
+      );
+      const caro = rows[0].created.entry;
+      await expectError(
+        () => query(db, "select public.admin_add_league_entry($1, $2)", [newLeagueId, caro.id]),
+        /presupuesto/i,
+        "se añadió a la liga una entrada más cara que el presupuesto",
+      );
+      await query(db, "select public.admin_retire_entry($1)", [caro.id]);
+      log("OK add de liga · precio mayor que el presupuesto rechazado");
+
+      rows = await query(db, "select public.admin_update_league_settings($1, 30, null, 31) as updated", [newLeagueId]);
+      assert(rows[0].updated.league.budget === 30 && rows[0].updated.recommended_max_participants === 8, `presupuesto 30: ${JSON.stringify(rows[0].updated)}`);
+      const cheapEntries = await query(
+        db,
+        "select * from public.league_entries where league_id = $1 and price = 1 order by entry_order limit 12",
+        [newLeagueId],
+      );
+      assert(cheapEntries.length > 0, "no hay entradas de precio 1 en la copia");
+      let rejectedCheap = null;
+      for (const candidate of cheapEntries) {
+        let failed = null;
+        try {
+          await query(
+            db,
+            "select public.admin_update_league_entry($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10)",
+            [newLeagueId, candidate.entry_id, candidate.name, 30, candidate.types, candidate.is_mega, candidate.base_species, candidate.sprite, candidate.sprite_approximate, false],
+          );
+        } catch (error) {
+          failed = error;
+        }
+        if (failed) {
+          assert(/capacidad/i.test(failed.message), `error inesperado al subir un precio: ${failed.message}`);
+          rejectedCheap = candidate;
+          break;
+        }
+      }
+      assert(Boolean(rejectedCheap), "ningún cambio de precio agotó la capacidad de los participantes actuales");
+      rows = await query(db, "select price from public.league_entries where league_id = $1 and entry_id = $2", [newLeagueId, rejectedCheap.entry_id]);
+      assert(rows[0].price === 1, "el cambio de precio rechazado dejó la copia modificada");
+      rows = await query(db, "select public.admin_update_league_settings($1, 100, 0, 31) as updated", [newLeagueId]);
+      assert(rows[0].updated.league.budget === 100 && rows[0].updated.league.min_spend === null, "no se restauraron los ajustes");
+      log("OK capacidad en la copia · subir precios sin capacidad se rechaza");
+
+      await query(db, "select set_config('test.uid', $1, false)", [viewerId]);
+      await query(db, "set role authenticated");
+      await expectError(
+        () => query(db, "select public.admin_create_entry($1, $2, $3::text[], $4, $5)", ["No Admin", 1, ["Normal"], false, ""]),
+        /Solo el admin/i,
+        "un no-admin pudo crear una entrada",
+      );
+      await query(db, "reset role");
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      log("OK permisos · un no-admin no puede ejecutar RPCs de escritura");
+
+      await query(db, "reset role");
+      await query(db, "update public.leagues set budget = 20 where id = $1", [newLeagueId]);
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      await expectError(
+        () => query(db, "select public.start_draft($1)", [newLeagueId]),
+        /capacidad/i,
+        "start_draft no revalidó la capacidad",
+      );
+      await query(db, "reset role");
+      await query(db, "update public.leagues set budget = 100 where id = $1", [newLeagueId]);
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      rows = await query(db, "select public.start_draft($1) as started", [newLeagueId]);
+      assert(rows[0].started.total_picks === 80, `picks al abrir: ${rows[0].started.total_picks}`);
+      assert(rows[0].started.recommended_max_participants === 31, `recomendado al abrir: ${rows[0].started.recommended_max_participants}`);
+      log("OK start_draft · rechaza por capacidad y abre con 8 participantes y 31 recomendados");
+
+      await expectError(
+        () => query(
+          db,
+          "select public.admin_update_league_entry($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10)",
+          [newLeagueId, liga.id, "Testmon Draft", 9, ["Water"], false, "Testmon Liga", null, false, false],
+        ),
+        /inscripción/i,
+        "se pudo editar la copia durante el draft",
+      );
+      rows = await query(
+        db,
+        "select public.admin_update_entry($1, $2, $3, $4::text[], $5, $6, $7, $8) as updated",
+        [liga.id, "Testmon Liga Both", 11, ["Water"], false, "Testmon Liga", null, false],
+      );
+      assert(rows[0].updated.entry.price === 11, "no se pudo editar la maestra durante el draft");
+      rows = await query(db, "select price from public.league_entries where league_id = $1 and entry_id = $2", [newLeagueId, liga.id]);
+      assert(rows[0].price === 9, "editar la maestra durante el draft tocó la copia");
+      log("OK draft · copia de solo lectura y maestra editable sin tocar la copia");
+
+      rows = await query(db, "select public.reset_tournament($1, $2) as reset", [newLeagueId, "REINICIAR"]);
+      const preserved = rows[0].reset;
+      assert(preserved.budget === 100 && preserved.min_spend === null && preserved.max_participants === 31, `ajustes heredados: ${JSON.stringify(preserved)}`);
+      assert(preserved.recommended_max_participants === 31, `recomendado heredado: ${preserved.recommended_max_participants}`);
+      const activeMasterCount = (await query(db, "select count(*)::int as n from public.entries where retired_at is null"))[0].n;
+      const preservedCopyCount = (await query(db, "select count(*)::int as n from public.league_entries where league_id = $1", [preserved.league_id]))[0].n;
+      assert(preservedCopyCount === activeMasterCount, `copia heredada: ${preservedCopyCount} vs maestra ${activeMasterCount}`);
+      log("OK reset_tournament · conserva ajustes y copia solo las activas");
+
+      await query(db, "reset role");
+      await query(db, "update public.leagues set status = 'archived', archived_at = now() where id = $1", [preserved.league_id]);
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      await expectError(
+        () => query(db, "select public.create_league('Liga Diminuta', null, 5, null, 8)"),
+        /capacidad para 8/i,
+        "create_league aceptó un presupuesto sin capacidad para 8",
+      );
+      await expectError(
+        () => query(db, "select public.create_league('Liga Mala', null, 100, 101, 31)"),
+        /mínimo/i,
+        "create_league aceptó un mínimo mayor que el presupuesto",
+      );
+      rows = await query(db, "select public.create_league('Liga Cero', null, 80, 0, 8) as created");
+      const cero = rows[0].created;
+      assert(cero.budget === 80 && cero.min_spend === null && cero.max_participants === 8, `Liga Cero: ${JSON.stringify(cero)}`);
+      const ceroCopyCount = (await query(db, "select count(*)::int as n from public.league_entries where league_id = $1", [cero.league_id]))[0].n;
+      assert(ceroCopyCount === activeMasterCount, `copia de Liga Cero: ${ceroCopyCount}`);
+      await query(db, "reset role");
+      await query(db, "update public.leagues set status = 'archived', archived_at = now() where id = $1", [cero.league_id]);
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      rows = await query(db, "select public.create_league('Liga Mínimo', null, 100, 50, 40) as created");
+      const minLeague = rows[0].created;
+      assert(minLeague.budget === 100 && minLeague.min_spend === 50 && minLeague.max_participants === 40, `Liga Mínimo: ${JSON.stringify(minLeague)}`);
+      assert(minLeague.recommended_max_participants === 31, `recomendado Liga Mínimo: ${minLeague.recommended_max_participants}`);
+      log("OK create_league · parámetros, mínimo 0→null, máximo sobre el recomendado y recomendado mínimo");
+
+      const minParticipants = [];
+      for (let i = 0; i < 8; i += 1) {
+        rows = await query(db, "select public.join_draft($1, $2) as joined", [minLeague.token, `Mínimo ${i + 1}`]);
+        minParticipants.push(rows[0].joined);
+      }
+      rows = await query(db, "select public.start_draft($1) as started", [minLeague.league_id]);
+      assert(rows[0].started.total_picks === 80, `picks del draft con mínimo: ${rows[0].started.total_picks}`);
+
+      let minSnapshot = await stateFor(minLeague.league_id);
+      let minGuard = 0;
+      while (minSnapshot.league.status === "draft" && minGuard < 200) {
+        minGuard += 1;
+        let turn;
+        if (minSnapshot.league.phase === "normal") {
+          turn = minSnapshot.order.find((slot) => slot.pick_number === minSnapshot.league.current_pick_number);
+        } else {
+          const queue = await query(
+            db,
+            "select * from public.penalty_queue where league_id = $1 and consumed_pick_id is null order by slot limit 1",
+            [minLeague.league_id],
+          );
+          turn = queue[0] ? { participant_id: queue[0].participant_id, pick_number: null } : null;
+        }
+        assert(Boolean(turn), "No hay turno en el draft con mínimo");
+        const participant = minParticipants.find((item) => item.participant_id === turn.participant_id);
+        assert(Boolean(participant), "Participante del draft con mínimo no encontrado");
+        const entry = chooseEntry(minSnapshot, turn.participant_id);
+        assert(Boolean(entry), `Sin entrada viable (mínimo) en el pick ${minSnapshot.league.current_pick_number}`);
+        await query(
+          db,
+          "select public.make_pick($1, $2, $3, $4)",
+          [minLeague.league_id, entry.id, participant.secret, crypto.randomUUID()],
+        );
+        minSnapshot = await stateFor(minLeague.league_id);
+      }
+
+      assert(minSnapshot.league.status === "final", `estado del draft con mínimo: ${minSnapshot.league.status}`);
+      assert(minSnapshot.picks.length === 80, `picks del draft con mínimo: ${minSnapshot.picks.length}`);
+      for (const participant of minParticipants) {
+        const count = teamCount(minSnapshot.picks, participant.participant_id);
+        const spent = teamSpent(minSnapshot.picks, participant.participant_id);
+        assert(count === 10, `${participant.name} (mínimo): ${count} picks`);
+        assert(spent >= 50 && spent <= 100, `${participant.name} (mínimo): ${spent} pts`);
+      }
+      log("OK draft completo con mínimo 50 · 80 picks · todos los equipos 10 picks y 50–100 pts");
 
       log("TODO OK", "ok");
       window.__sqlHarness = { ok: true, log: lines };

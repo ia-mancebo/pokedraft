@@ -939,16 +939,30 @@ function updateHeader() {
 
   const chip = $("#identity-chip");
   if (chip) {
-    const participant = S.league
-      ? S.participants.find((item) => isOwnParticipant(item.id))
-      : null;
-    if (participant && S.view !== "admin") {
-      chip.hidden = false;
-      chip.innerHTML = `<span class="main-nav__identity-dot" aria-hidden="true"></span>${escapeHTML(participant.name)} · tú`;
+    let label = "";
+    let title = "";
+    if (S.view === "archive" && !S.archiveId) {
+      const archivedLeague = S.identity && S.archivedList
+        ? S.archivedList.find((league) => league.id === S.identity.leagueId)
+        : null;
+      if (archivedLeague) {
+        label = `${S.identity.name} · tú`;
+        title = `Estás dentro de ${archivedLeague.name} (archivada).`;
+      }
     } else {
-      chip.hidden = true;
-      chip.innerHTML = "";
+      const participant = S.league
+        ? S.participants.find((item) => isOwnParticipant(item.id))
+        : null;
+      if (participant) {
+        label = `${participant.name} · tú`;
+        title = `Estás dentro como ${participant.name} en ${S.league.name}.`;
+      }
     }
+    chip.hidden = !label;
+    chip.innerHTML = label
+      ? `<span class="main-nav__identity-dot" aria-hidden="true"></span>${escapeHTML(label)}`
+      : "";
+    chip.title = title;
   }
 
   const leagueLabel = S.league
@@ -2422,7 +2436,7 @@ function renderAdminInvite() {
 function renderParticipantsTable() {
   if (!S.participants.length) {
     return `
-      <div class="empty-state" style="border:1px dashed var(--line-strong);background:var(--paper-light);padding:34px 20px">
+      <div class="empty-state" style="border:1px dashed var(--line-strong);padding:34px 20px">
         <span class="empty-state__mark">${icon("users")}</span>
         <h3>Sin participantes</h3>
         <p>Comparte el enlace de invitación para que se apunte la gente. El draft necesita al menos 8.</p>
@@ -4209,7 +4223,17 @@ function bindEvents() {
   });
 
   $("#identity-chip")?.addEventListener("click", () => {
-    if (!S.league) return;
+    if (!S.league) {
+      if (
+        S.view === "archive"
+        && !S.archiveId
+        && S.identity
+        && S.archivedList?.some((league) => league.id === S.identity.leagueId)
+      ) {
+        window.location.hash = `#/archive/${S.identity.leagueId}`;
+      }
+      return;
+    }
     if (S.league.status === "registration") openSelfRenameDialog();
     else {
       const participant = S.participants.find((item) => isOwnParticipant(item.id));

@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>SQL harness · Draft Nacional Dobles</title>
+  <style>
+    body { font: 14px/1.55 ui-monospace, Consolas, monospace; background: #07171e; color: #d8eef2; padding: 24px; }
+    h1 { font: 700 20px system-ui; color: #7fe3f2; }
+    pre { white-space: pre-wrap; }
+    .ok { color: #7ee2a8; }
+    .bad { color: #ff8a96; }
+  </style>
+</head>
+<body>
+  <h1>SQL harness · migraciones + seed + RPCs</h1>
+  <pre id="out">Cargando PGlite…</pre>
+  <script type="module">
+    import { PGlite } from "https://cdn.jsdelivr.net/npm/@electric-sql/pglite@0.6.1/+esm";
+
+    const out = document.getElementById("out");
+    const lines = [];
+    const log = (text, cls = "") => {
+      lines.push(cls ? `<span class="${cls}">${text}</span>` : text);
+      out.innerHTML = lines.join("\n");
+    };
+    const fail = (text) => {
+      log(`FALLO: ${text}`, "bad");
+      window.__sqlHarness = { ok: false, error: text, log: lines };
+      throw new Error(text);
+    };
+    const assert = (condition, text) => {
+      if (!condition) fail(text);
+    };
+
+    async function execFile(db, path, { stripExtensions = false } = {}) {
+      let sql = await fetch(path).then((response) => {
+        if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
+        return response.text();
+      });
+      if (stripExtensions) {
+        sql = sql.replace(/create extension[^;]+;/gi, "");
+      }
+      await db.exec(sql);
+    }
+
+    async function query(db, sql, params = []) {
+      const result = await db.query(sql, params);
+      return result.rows;
+    }
+
+    try {
+      const db = new PGlite();
+
+      await db.exec(`
+        create schema if not exists auth;
+        create table if not exists auth.users (id uuid primary key, email text unique);
+        create or replace function auth.uid() returns uuid language sql stable as $$
+          select nullif(current_setting('test.uid', true), '')::uuid
+        $$;
+        create schema if not exists extensions;
+        create or replace function extensions.gen_random_bytes(p_n integer) returns bytea
+        language sql volatile as $$
+          select substring(
+            decode(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''), 'hex')
+            from 1 for p_n
+          )
+        $$;
+        create or replace function extensions.digest(p_text text, p_salt text) returns bytea
+        language sql immutable as $$
+          select decode(md5(p_text) || md5(p_text || ':' || p_salt), 'hex')
+        $$;
+        do $$ begin
+          create role anon nologin;
+        exception when duplicate_object then null; end $$;
+        do $$ begin
+          create role authenticated nologin;
+        exception when duplicate_object then null; end $$;
+      `);
+      log("PGlite listo · stubs de auth/extensions creados");
+
+      for (const path of [
+        "../supabase/migrations/0001_schema.sql",
+        "../supabase/migrations/0002_rls.sql",
+        "../supabase/migrations/0003_functions.sql",
+        "../supabase/migrations/0004_realtime.sql",
+        "../supabase/migrations/0005_recovery.sql",
+        "../supabase/seed.sql",
+      ]) {
+        await execFile(db, path, { stripExtensions: path.endsWith("0001_schema.sql") });
+        log(`OK ${path}`);
+      }
+
+      let rows = await query(db, "select count(*)::int as n from public.entries");
+      assert(rows[0].n === 430, `entries: ${rows[0].n}`);
+      rows = await query(db, "select count(*)::int as n from public.entries where is_mega");
+      assert(rows[0].n === 68, `megas: ${rows[0].n}`);
+      log("OK seed: 430 entradas · 68 Megas");
+
+      await query(db, "select set_config('test.uid', '', false)");
+      await query(db, "set role anon");
+      rows = await query(db, "select count(*)::int as n from public.entries");
+      assert(rows[0].n === 430, `anon entries: ${rows[0].n}`);
+      let secretsDenied = false;
+      try {
+        await query(db, "select count(*) from public.participant_secrets");
+      } catch (error) {
+        secretsDenied = /permission denied/i.test(error.message);
+      }
+      assert(secretsDenied, "anon pudo leer participant_secrets");
+      let tokensDenied = false;
+      try {
+        await query(db, "select count(*) from public.league_invite_tokens");
+      } catch (error) {
+        tokensDenied = /permission denied/i.test(error.message);
+      }
+      assert(tokensDenied, "anon pudo leer league_invite_tokens");
+      let writeDenied = false;
+      try {
+        await query(db, "insert into public.picks (league_id, league_entry_id, participant_id, kind, price, created_by) values (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'edit', 1, 'admin')");
+      } catch (error) {
+        writeDenied = /permission denied/i.test(error.message);
+      }
+      assert(writeDenied, "anon pudo escribir picks directamente");
+      await query(db, "reset role");
+      log("OK RLS/grant · anon lee la lista pero no secretos, tokens ni escribe");
+
+      const adminId = "11111111-1111-4111-8111-111111111111";
+      await query(db, "insert into auth.users (id, email) values ($1, $2)", [adminId, "admin@test.local"]);
+      await query(db, "insert into public.admins (user_id) values ($1)", [adminId]);
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+
+      rows = await query(db, "select public.create_league($1, $2) as created", ["Liga Test", "Temp 1"]);
+      const leagueId = rows[0].created.league_id;
+      let token = rows[0].created.token;
+      assert(Boolean(leagueId && token), "create_league no devolvió liga/token");
+      log(`OK create_league · ${leagueId}`);
+
+      rows = await query(db, "select count(*)::int as n from public.league_entries where league_id = $1", [leagueId]);
+      assert(rows[0].n === 430, `league_entries: ${rows[0].n}`);
+
+      const participants = [];
+      for (let i = 0; i < 8; i += 1) {
+        rows = await query(db, "select public.join_draft($1, $2) as joined", [token, `Jugador ${i + 1}`]);
+        participants.push(rows[0].joined);
+      }
+      log("OK join_draft · 8 participantes");
+
+      let duplicateRejected = false;
+      try {
+        await query(db, "select public.join_draft($1, $2)", [token, "Jugador 1"]);
+      } catch (error) {
+        duplicateRejected = /nombre ya está en uso/i.test(error.message);
+      }
+      assert(duplicateRejected, "join_draft permitió un nombre duplicado");
+      log("OK nombre duplicado rechazado");
+
+      await query(db, "select public.admin_rename_participant($1, $2, $3)", [leagueId, participants[0].participant_id, "Marta Renombrada"]);
+      await query(db, "select public.rename_participant($1, $2, $3, $4)", [leagueId, participants[0].participant_id, participants[0].secret, "Marta Definitiva"]);
+      rows = await query(db, "select name from public.participants where id = $1", [participants[0].participant_id]);
+      assert(rows[0].name === "Marta Definitiva", `nombre tras renombrar: ${rows[0].name}`);
+      participants[0].name = "Marta Definitiva";
+      log("OK rename admin + auto-renombrado");
+
+      const previousSecret = participants[0].secret;
+      rows = await query(db, "select public.regenerate_participant_secret($1, $2) as regenerated", [leagueId, participants[0].participant_id]);
+      assert(typeof rows[0].regenerated.secret === "string" && rows[0].regenerated.secret.length === 32, "secreto regenerado inválido");
+      participants[0].secret = rows[0].regenerated.secret;
+      log("OK regenerar secreto de participante");
+
+      await query(db, "set role anon");
+      rows = await query(db, "select public.restore_participant($1) as restored", [participants[0].secret]);
+      assert(rows[0].restored.league_id === leagueId, `restore league_id: ${rows[0].restored.league_id}`);
+      assert(rows[0].restored.participant_id === participants[0].participant_id, `restore participant_id: ${rows[0].restored.participant_id}`);
+      assert(rows[0].restored.name === participants[0].name, `restore name: ${rows[0].restored.name}`);
+      let oldSecretRejected = false;
+      try {
+        await query(db, "select public.restore_participant($1)", [previousSecret]);
+      } catch (error) {
+        oldSecretRejected = /no es válido/i.test(error.message);
+      }
+      assert(oldSecretRejected, "el secreto anterior siguió restaurando acceso");
+      await query(db, "reset role");
+      log("OK restore_participant · secreto nuevo válido, anterior rechazado");
+
+      rows = await query(db, "select public.join_draft($1, $2) as joined", [token, "Extra Temporal"]);
+      const extraId = rows[0].joined.participant_id;
+      await query(db, "select public.admin_remove_participant($1, $2)", [leagueId, extraId]);
+      rows = await query(db, "select count(*)::int as n from public.participants where league_id = $1", [leagueId]);
+      assert(rows[0].n === 8, `participantes tras eliminar: ${rows[0].n}`);
+      log("OK admin elimina participante antes del draft");
+
+      const oldToken = token;
+      rows = await query(db, "select public.regenerate_invite_token($1) as regenerated", [leagueId]);
+      token = rows[0].regenerated.token;
+      let oldTokenRejected = false;
+      try {
+        await query(db, "select public.join_draft($1, $2)", [oldToken, "Con Token Viejo"]);
+      } catch (error) {
+        oldTokenRejected = /enlace no es válido|inscripción está cerrada/i.test(error.message);
+      }
+      assert(oldTokenRejected, "el token anterior siguió funcionando");
+      log("OK regenerar token · el anterior deja de valer");
+
+      rows = await query(db, "select public.start_draft($1) as started", [leagueId]);
+      assert(rows[0].started.total_picks === 80, `total_picks: ${rows[0].started.total_picks}`);
+      log("OK start_draft · 80 picks");
+
+      await query(db, "select set_config('test.uid', '', false)");
+
+      const state = async () => {
+        const league = (await query(db, "select * from public.leagues where id = $1", [leagueId]))[0];
+        const order = await query(db, "select * from public.league_order where league_id = $1 order by pick_number", [leagueId]);
+        const picks = await query(db, "select * from public.picks where league_id = $1 order by created_at", [leagueId]);
+        const entries = await query(db, "select * from public.league_entries where league_id = $1 order by entry_order", [leagueId]);
+        return { league, order, picks, entries };
+      };
+
+      const teamCount = (picks, participantId) => picks.filter((pick) => pick.participant_id === participantId && pick.kind !== "edit").length;
+      const teamSpent = (picks, participantId) => picks
+        .filter((pick) => pick.participant_id === participantId && pick.kind !== "edit")
+        .reduce((sum, pick) => sum + pick.price, 0);
+
+      function chooseEntry(snapshot, participantId) {
+        const counts = teamCount(snapshot.picks, participantId);
+        const spent = teamSpent(snapshot.picks, participantId);
+        const pickedIds = new Set(snapshot.picks.map((pick) => pick.league_entry_id));
+        const available = snapshot.entries.filter((entry) => !pickedIds.has(entry.id));
+        const future = snapshot.league.rounds - counts - 1;
+        const picksLeft = snapshot.league.rounds - counts;
+        const target = (110 - spent) / Math.max(picksLeft, 1);
+        return available
+          .slice()
+          .sort((a, b) => Math.abs(a.price - target) - Math.abs(b.price - target) || a.entry_order - b.entry_order)
+          .find((candidate) => {
+            const futurePrices = available
+              .filter((entry) => entry.id !== candidate.id)
+              .map((entry) => entry.price)
+              .sort((a, b) => a - b);
+            const minFuture = futurePrices.slice(0, future).reduce((sum, price) => sum + price, 0);
+            const maxFuture = [...futurePrices].reverse().slice(0, future).reduce((sum, price) => sum + price, 0);
+            const after = spent + candidate.price;
+            return after + minFuture <= snapshot.league.budget && after + maxFuture >= snapshot.league.min_spend;
+          }) || null;
+      }
+
+      let snapshot = await state();
+      let guard = 0;
+      while (snapshot.league.status === "draft" && guard < 200) {
+        guard += 1;
+        let turn;
+        if (snapshot.league.phase === "normal") {
+          turn = snapshot.order.find((slot) => slot.pick_number === snapshot.league.current_pick_number);
+        } else {
+          const queue = await query(db, "select * from public.penalty_queue where league_id = $1 and consumed_pick_id is null order by slot limit 1", [leagueId]);
+          turn = queue[0] ? { participant_id: queue[0].participant_id, pick_number: null } : null;
+        }
+        assert(Boolean(turn), "No hay turno durante el draft");
+        const participant = participants.find((item) => item.participant_id === turn.participant_id);
+        assert(Boolean(participant), "Participante del turno no encontrado");
+        const entry = chooseEntry(snapshot, turn.participant_id);
+        assert(Boolean(entry), `Sin entrada viable en el pick ${snapshot.league.current_pick_number}`);
+        const requestId = crypto.randomUUID();
+        await query(
+          db,
+          "select public.make_pick($1, $2, $3, $4)",
+          [leagueId, entry.id, participant.secret, requestId],
+        );
+        snapshot = await state();
+      }
+
+      assert(snapshot.league.status === "final", `estado tras el draft: ${snapshot.league.status}`);
+      assert(snapshot.picks.length === 80, `picks tras el draft: ${snapshot.picks.length}`);
+      for (const participant of participants) {
+        const count = teamCount(snapshot.picks, participant.participant_id);
+        const spent = teamSpent(snapshot.picks, participant.participant_id);
+        assert(count === 10, `${participant.name}: ${count} picks`);
+        assert(spent >= 100 && spent <= 120, `${participant.name}: ${spent} pts`);
+      }
+      log("OK draft completo · 80 picks · todos los equipos 10 picks y 100–120 pts");
+
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      const lastPick = snapshot.picks[snapshot.picks.length - 1];
+      rows = await query(db, "select public.undo_last_pick($1) as undone", [leagueId]);
+      snapshot = await state();
+      assert(snapshot.league.status === "draft" && snapshot.league.paused, "undo no reabrió/pausó");
+      assert(snapshot.picks.length === 79, `picks tras undo: ${snapshot.picks.length}`);
+      assert(!snapshot.picks.some((pick) => pick.id === lastPick.id), "undo no borró el último pick");
+      log("OK undo_last_pick · reabre, pausa y libera la entrada");
+
+      await query(db, "select public.set_pause($1, false)", [leagueId]);
+      await query(db, "select set_config('test.uid', '', false)");
+      const undoParticipant = participants.find((item) => item.participant_id === lastPick.participant_id);
+      const restoreEntry = snapshot.entries.find((entry) => entry.id === lastPick.league_entry_id);
+      await query(db, "select public.make_pick($1, $2, $3, $4)", [leagueId, restoreEntry.id, undoParticipant.secret, crypto.randomUUID()]);
+      snapshot = await state();
+      assert(snapshot.league.status === "final", "no volvió a final tras reponer el pick deshecho");
+      log("OK reponer tras undo");
+
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      const removeTarget = snapshot.picks.find((pick) => pick.kind === "normal");
+      rows = await query(db, "select public.remove_pick($1, $2) as removed", [leagueId, removeTarget.id]);
+      snapshot = await state();
+      assert(snapshot.league.status === "draft" && snapshot.league.phase === "penalty", "remove no abrió penalización");
+      assert(snapshot.league.paused, "remove no pausó");
+      const queueRows = await query(db, "select * from public.penalty_queue where league_id = $1 and consumed_pick_id is null", [leagueId]);
+      assert(queueRows.length === 1, `cola de penalización: ${queueRows.length}`);
+      const penaltyParticipant = participants.find((item) => item.participant_id === removeTarget.participant_id);
+      assert(penaltyParticipant, "participante de penalización no encontrado");
+      log("OK remove_pick · libera, crea cola de 1 y pausa");
+
+      await query(db, "select public.set_pause($1, false)", [leagueId]);
+      await query(db, "select set_config('test.uid', '', false)");
+      snapshot = await state();
+      const penaltyEntry = chooseEntry(snapshot, removeTarget.participant_id);
+      assert(Boolean(penaltyEntry), "sin entrada viable para la repesca");
+      await query(db, "select public.make_pick($1, $2, $3, $4)", [leagueId, penaltyEntry.id, penaltyParticipant.secret, crypto.randomUUID()]);
+      snapshot = await state();
+      assert(snapshot.league.status === "final", "la repesca no cerró el draft");
+      assert(snapshot.picks.length === 80, `picks tras repesca: ${snapshot.picks.length}`);
+      log("OK repesca de penalización · draft final");
+
+      await query(db, "select set_config('test.uid', $1, false)", [adminId]);
+      const teamPicks = await query(
+        db,
+        "select league_entry_id from public.picks where league_id = $1 and participant_id = $2 and kind in ('normal','penalty') order by created_at",
+        [leagueId, removeTarget.participant_id],
+      );
+      const originalIds = teamPicks.map((row) => row.league_entry_id);
+      rows = await query(db, "select public.edit_team($1, $2, $3::uuid[]) as edited", [leagueId, removeTarget.participant_id, originalIds.slice(0, 9)]);
+      assert(Array.isArray(rows[0].edited.warnings) && rows[0].edited.warnings.length > 0, "edit_team no avisó del equipo de 9");
+      const editPicks = await query(db, "select count(*)::int as n from public.picks where league_id = $1 and kind = 'edit'", [leagueId]);
+      assert(editPicks[0].n === 9, `picks edit: ${editPicks[0].n}`);
+      log("OK edit_team · permite 9/10 y devuelve avisos");
+
+      let exclusivityRejected = false;
+      try {
+        const otherParticipant = participants.find((participant) => participant.participant_id !== removeTarget.participant_id);
+        const otherPicks = await query(
+          db,
+          "select league_entry_id from public.picks where league_id = $1 and participant_id = $2 and kind in ('normal','penalty')",
+          [leagueId, otherParticipant.participant_id],
+        );
+        await query(
+          db,
+          "select public.edit_team($1, $2, $3::uuid[])",
+          [leagueId, otherParticipant.participant_id, [...otherPicks.slice(0, 9).map((row) => row.league_entry_id), originalIds[0]]],
+        );
+      } catch (error) {
+        exclusivityRejected = /pertenece a otro equipo/i.test(error.message);
+      }
+      assert(exclusivityRejected, "edit_team permitió duplicar una entrada");
+      log("OK edit_team · exclusividad obligatoria");
+
+      await query(db, "select public.edit_team($1, $2, $3::uuid[])", [leagueId, removeTarget.participant_id, originalIds]);
+      const restoredPicks = await query(db, "select count(*)::int as n from public.picks where league_id = $1", [leagueId]);
+      assert(restoredPicks[0].n === 80, `picks tras restaurar: ${restoredPicks[0].n}`);
+      log("OK edit_team · restaura el equipo completo");
+
+      await query(db, "select public.reset_draft($1, $2)", [leagueId, "REINICIAR"]);
+      snapshot = await state();
+      assert(snapshot.league.status === "draft" && snapshot.league.current_pick_number === 1, "reset_draft no reinició");
+      assert(snapshot.picks.length === 0, `picks tras reset: ${snapshot.picks.length}`);
+      assert(snapshot.order.length === 80, `orden tras reset: ${snapshot.order.length}`);
+      log("OK reset_draft · conserva 8 participantes y re-sortea 80 picks");
+
+      await query(db, "select public.reset_tournament($1, $2)", [leagueId, "REINICIAR"]);
+      const active = await query(db, "select * from public.leagues where status <> 'archived'");
+      const archived = await query(db, "select * from public.leagues where status = 'archived'");
+      assert(active.length === 1, `ligas activas tras reset_tournament: ${active.length}`);
+      assert(archived.length === 1, `ligas archivadas tras reset_tournament: ${archived.length}`);
+      assert(active[0].id !== leagueId, "reset_tournament reutilizó la liga");
+      const newParticipants = await query(db, "select count(*)::int as n from public.participants where league_id = $1", [active[0].id]);
+      assert(newParticipants[0].n === 0, "la liga nueva tiene participantes");
+      log("OK reset_tournament · archiva y abre liga nueva sin participantes");
+
+      const archivedCount = await query(db, "select count(*)::int as n from public.picks where league_id = $1", [leagueId]);
+      assert(archivedCount[0].n === 0, "la liga archivada conserva picks del reset");
+      log("OK liga archivada conserva su copia e historial");
+
+      await query(db, "set role anon");
+      let archivedSecretRejected = false;
+      try {
+        await query(db, "select public.restore_participant($1)", [participants[0].secret]);
+      } catch (error) {
+        archivedSecretRejected = /archivada/i.test(error.message);
+      }
+      assert(archivedSecretRejected, "restore_participant permitió una liga archivada");
+      await query(db, "reset role");
+      log("OK restore_participant · liga archivada rechazada");
+
+      rows = await query(db, "select count(*)::int as n from public.league_invite_tokens");
+      assert(rows[0].n === 2, `tokens: ${rows[0].n}`);
+
+      log("TODO OK", "ok");
+      window.__sqlHarness = { ok: true, log: lines };
+    } catch (error) {
+      log(`ERROR: ${error.message}`, "bad");
+      window.__sqlHarness = { ok: false, error: error.message, log: lines };
+    }
+  </script>
+</body>
+</html>

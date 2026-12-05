@@ -1,0 +1,116 @@
+# Pruebas
+
+## Automáticas y de arnés
+
+```bash
+python tools/build_pokedex.py --check
+python tools/build_seed_sql.py --check
+```
+
+- `build_pokedex.py --check` reconstruye `data/pokedex.json` desde la xlsx y el
+  informe de tipos y falla si el JSON versionado no coincide: 430 entradas, 68
+  Megas, 18 tipos, precios/orden, alias, Oricorio y sprites.
+- `build_seed_sql.py --check` comprueba que `supabase/seed.sql` coincide con el
+  JSON y que tiene 430 filas.
+
+### Arnés SQL con PGlite
+
+Abre `http://127.0.0.1:8765/tests/sql-harness.html` con el servidor local.
+PGlite ejecuta Postgres en el navegador (WASM). El arnés crea stubs de `auth` y
+`extensions` (PGlite no trae pgcrypto) y comprueba:
+
+- las cinco migraciones y el seed;
+- 430 entradas y 68 Megas;
+- que `anon` lee la lista pero no `participant_secrets`, tokens ni escribe
+  tablas directamente;
+- alta de 8 participantes, nombre duplicado, cierre de inscripción y sorteo;
+- un draft completo de 80 picks con todos los equipos en 10 picks y 100–120;
+- deshacer (reabre, pausa y libera), reponer y quitar un pick con penalización;
+- repesca en fase de penalización hasta final;
+- edición de equipo 9/10 con avisos y exclusividad obligatoria;
+- restauración de acceso con el secreto nuevo, rechazo del anterior y de la
+  liga archivada;
+- reinicio de draft y de torneo, y archivo de la liga anterior.
+
+No sustituye a probar RLS y concurrencia contra un proyecto Supabase real: el
+arnés corre como superusuario y usa un hash de prueba en vez de pgcrypto.
+
+### Mock visual
+
+`tests/mock-app.html` carga la app real contra una API simulada. Parámetros:
+
+- `?state=registration` · inscripción con enlace válido.
+- `?state=draft` · draft en curso con 48 picks.
+- `?state=draft&me=1` · Marta tiene el turno y puede elegir.
+- `?state=final` · liga finalizada con 80 picks válidos.
+- `?state=archived#/archive` · archivo.
+- `?state=draft#/recover` · recuperación de acceso; usa el secreto `mock-secret`
+  (cualquier otro devuelve error).
+- `&admin=1` · sesión de admin simulada.
+
+Los ficheros de `tests/` no se publican en Pages.
+
+## Checklist manual en Supabase
+
+### Auth y RLS
+
+- [ ] Login del admin con email/contraseña; sesión persistente al recargar.
+- [ ] Una cuenta autenticada que no está en `admins` no ve el panel y no puede
+      ejecutar RPCs de admin.
+- [ ] `anon` no puede hacer `select` de `admins`, `participant_secrets` ni
+      `league_invite_tokens`.
+- [ ] `anon` no puede `insert/update/delete` en `entries`, `picks`, `leagues`
+      ni el resto de tablas.
+- [ ] El token de invitación no aparece en ninguna vista pública.
+- [ ] El secreto de participante solo se devuelve en `join_draft` y al
+      regenerarlo el admin.
+- [ ] Recuperar acceso con el secreto nuevo; el secreto viejo falla con un aviso.
+- [ ] Abrir el enlace de recuperación del admin, confirmar y quedar como el
+      participante en ese navegador.
+- [ ] Una liga archivada rechaza la recuperación aunque el secreto sea válido.
+
+### Inscripción y draft
+
+- [ ] Crear liga copia 430 filas a `league_entries` y congela precios.
+- [ ] El enlace admite altas; sin token o con token regenerado no.
+- [ ] Nombre duplicado (mayúsculas/tildes) se rechaza.
+- [ ] Con menos de 8 no se puede abrir el draft; con 8 sí.
+- [ ] El orden es serpiente y cada participante tiene 10 turnos.
+- [ ] Dos pestañas en el mismo turno: solo una gana; la otra recibe error y
+      recarga.
+- [ ] Un pick que rompe el rango 100–120 se rechaza también desde el admin.
+- [ ] Pausa bloquea al participante y no al admin.
+- [ ] Deshacer devuelve el turno, libera el Pokémon y pausa; en final reabre.
+- [ ] El botón “Quitar un pick” aparece en /draft junto a Pausar/Deshacer y abre
+      el diálogo existente.
+- [ ] Quitar un pick concreto libera el Pokémon, pausa y crea la obligación de
+      repesca; el resto del draft no se mueve.
+- [ ] La fase de penalización respeta el orden serpiente y cierra en final.
+- [ ] Editar un equipo con 9/10 o fuera de presupuesto solo avisa; duplicar una
+      entrada se rechaza.
+- [ ] Archivar con equipos inválidos pide confirmación extra; después ningún
+      RPC de escritura funciona sobre la liga.
+- [ ] Reiniciar draft conserva participantes/secretos, borra picks y re-sortea.
+- [ ] Reiniciar torneo archiva la liga anterior y abre una nueva sin
+      participantes y con token nuevo.
+
+### UI
+
+- [ ] Favoritos sobreviven a recarga y cambio de liga; el total cuenta todos
+      los favoritos, incluso los filtrados.
+- [ ] Los favoritos elegidos siguen arriba, atenuados, con “Elegido por…”.
+- [ ] Buscar por alias (`Beeduf`, `Mega Charizard X`) encuentra la entrada.
+- [ ] Oricorio aparece al filtrar por Fuego, Volador, Eléctrico, Psíquico o
+      Fantasma.
+- [ ] Filtros de disponibilidad, Mega, precio, tipo y favoritos se combinan.
+- [ ] Arrastre de favoritos y alternativa con flechas del teclado.
+- [ ] Móvil 390 sin overflow; foco, diálogos, `aria-live` y contraste.
+- [ ] Lighthouse 100 en accesibilidad, buenas prácticas y SEO.
+- [ ] Consola sin errores.
+
+### Operación
+
+- [ ] Exportar un backup antes de cada temporada (Supabase Free no tiene
+      backups automáticos).
+- [ ] Keep-alive semanal para evitar la pausa por inactividad.
+- [ ] Probar la restauración del backup en un proyecto de staging.

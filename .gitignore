@@ -1,0 +1,13 @@
+*
+!index.html
+!app.js
+!styles.css
+!config.js
+!favicon.svg
+!assets/
+!data/
+!assets/**
+!data/**
+!.github/
+!.github/workflows/
+!.github/workflows/pages.yml

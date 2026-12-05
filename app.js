@@ -1,0 +1,4323 @@
+/* Draft Nacional Dobles — app real.
+   Frontend estático, Supabase como única fuente de verdad. */
+
+/* --------------------------------------------------------------------------
+   Utilidades
+   -------------------------------------------------------------------------- */
+
+const $ = (selector, root = document) => root.querySelector(selector);
+const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+const STORAGE = {
+  favorites: "dnd:favorites:v1",
+  favoriteSort: "dnd:favorites-sort:v1",
+  identity: "dnd:identity:v1",
+  invite: "dnd:invite:v1",
+};
+
+const STATUS_LABEL = {
+  registration: "Inscripción",
+  draft: "En curso",
+  final: "Finalizada",
+  archived: "Archivada",
+};
+
+const FAVORITE_SORTS = {
+  manual: "Manual",
+  price: "Puntos",
+  name: "Alfabético",
+};
+
+const LIST_SORTS = {
+  default: "Orden de la liga",
+  "price-desc": "Puntos: más caros",
+  "price-asc": "Puntos: más baratos",
+  "name-asc": "Nombre: A–Z",
+  "name-desc": "Nombre: Z–A",
+};
+
+const PRICE_FILTERS = {
+  all: { label: "Cualquier precio", test: () => true },
+  "1-10": { label: "1–10 pts", test: (price) => price >= 1 && price <= 10 },
+  "11-20": { label: "11–20 pts", test: (price) => price >= 11 && price <= 20 },
+  "21-30": { label: "21–30 pts", test: (price) => price >= 21 && price <= 30 },
+  "31-45": { label: "31–45 pts", test: (price) => price >= 31 && price <= 45 },
+  "46+": { label: "46+ pts", test: (price) => price >= 46 },
+};
+
+const CONFIG = window.DRAFT_CONFIG || {};
+const CONFIG_URL = typeof CONFIG.supabaseUrl === "string" ? CONFIG.supabaseUrl : "";
+const CONFIGURED = Boolean(
+  CONFIG_URL
+  && (CONFIG_URL.startsWith("https://") || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(CONFIG_URL))
+  && !CONFIG_URL.includes("TU-PROYECTO")
+  && typeof CONFIG.supabaseAnonKey === "string"
+  && CONFIG.supabaseAnonKey.length > 20
+  && !CONFIG.supabaseAnonKey.includes("TU-PUBLISHABLE"),
+);
+
+const S = {
+  catalog: null,
+  typeById: new Map(),
+  masterEntries: [],
+  league: null,
+  token: null,
+  entries: [],
+  participants: [],
+  order: [],
+  picks: [],
+  queue: [],
+  history: [],
+  archivedList: null,
+  inviteInfo: null,
+  identity: null,
+  inviteToken: null,
+  recoverSecret: "",
+  session: null,
+  isAdmin: false,
+  isArchiveView: false,
+  view: "draft",
+  archiveId: null,
+  ready: false,
+  error: null,
+  notice: null,
+  online: true,
+  filters: {
+    query: "",
+    availability: "available",
+    mega: "all",
+    price: "all",
+    types: [],
+    favoritesOnly: false,
+    sort: "default",
+  },
+  favorites: [],
+  favoriteSort: "manual",
+  favoriteWarning: false,
+  limit: 60,
+  filterDeckOpen: false,
+  modalOnClose: null,
+  lastFocus: null,
+  modalKind: null,
+  editor: null,
+  lastPickRequest: null,
+  pickSubmitting: false,
+};
+
+let supabase = null;
+let searchTimer = 0;
+let favDrag = null;
+let refreshRunning = false;
+let refreshQueued = false;
+let realtimeTimer = 0;
+let channel = null;
+let channelLeagueId = null;
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[character]));
+}
+
+function normalizeSearch(value) {
+  return String(value)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+}
+
+function normalizeName(value) {
+  return String(value)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanName(value) {
+  return String(value)
+    .normalize("NFKC")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function plural(number, singular, pluralWord) {
+  return `${number} ${number === 1 ? singular : pluralWord}`;
+}
+
+function randomUUID() {
+  if (window.crypto?.randomUUID) return window.crypto.randomUUID();
+  const bytes = new Uint8Array(16);
+  window.crypto.getRandomValues(bytes);
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0"));
+  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex.slice(6, 8).join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10).join("")}`;
+}
+
+function icon(name, className = "") {
+  return `<svg class="icon${className ? ` ${className}` : ""}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+}
+
+function formatAgo(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  const minutes = Math.max(0, Math.round((Date.now() - date.getTime()) / 60000));
+  if (minutes < 1) return "ahora";
+  if (minutes < 60) return `hace ${minutes} min`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `hace ${hours} h`;
+  const days = Math.round(hours / 24);
+  return `hace ${days} d`;
+}
+
+function formatDate(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString("es-ES", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function storageGet(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch (error) {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    window.localStorage.setItem(key, value);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
+function storageRemove(key) {
+  try {
+    window.localStorage.removeItem(key);
+  } catch (error) {
+    /* sin almacenamiento */
+  }
+}
+
+function loadFavorites() {
+  const raw = storageGet(STORAGE.favorites);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((value) => typeof value === "string") : [];
+  } catch (error) {
+    return [];
+  }
+}
+
+function loadFavoriteSort() {
+  const raw = storageGet(STORAGE.favoriteSort);
+  return Object.hasOwn(FAVORITE_SORTS, raw) ? raw : "manual";
+}
+
+function loadIdentity() {
+  const raw = storageGet(STORAGE.identity);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (
+      parsed
+      && typeof parsed.leagueId === "string"
+      && typeof parsed.participantId === "string"
+      && typeof parsed.secret === "string"
+    ) {
+      return parsed;
+    }
+  } catch (error) {
+    /* identidad corrupta */
+  }
+  return null;
+}
+
+function saveIdentity(identity) {
+  S.identity = identity;
+  if (identity) storageSet(STORAGE.identity, JSON.stringify(identity));
+  else storageRemove(STORAGE.identity);
+}
+
+function commitFavorites() {
+  if (!storageSet(STORAGE.favorites, JSON.stringify(S.favorites))) {
+    S.favoriteWarning = true;
+  }
+}
+
+function commitFavoriteSort() {
+  storageSet(STORAGE.favoriteSort, S.favoriteSort);
+}
+
+function settings() {
+  if (S.league) {
+    return {
+      rounds: S.league.rounds,
+      budget: S.league.budget,
+      minSpend: S.league.minSpend,
+      maxParticipants: S.league.maxParticipants,
+    };
+  }
+  if (S.catalog) {
+    return {
+      rounds: S.catalog.meta.rounds,
+      budget: S.catalog.meta.budget,
+      minSpend: S.catalog.meta.minSpend,
+      maxParticipants: S.catalog.meta.maxParticipants,
+    };
+  }
+  return { rounds: 10, budget: 120, minSpend: 100, maxParticipants: 38 };
+}
+
+function participantInitial(name) {
+  return (String(name || "?").trim()[0] || "?").toUpperCase();
+}
+
+function typeStyle(typeId) {
+  const type = S.typeById.get(typeId);
+  return type ? `--type:${type.color};--type-ink:${type.ink}` : "";
+}
+
+function typeTag(typeId, solid = false) {
+  const type = S.typeById.get(typeId);
+  if (!type) return "";
+  return `<span class="type-tag${solid ? " type-tag--solid" : ""}" style="${typeStyle(typeId)}">${escapeHTML(type.name)}</span>`;
+}
+
+function typeDots(entry) {
+  return entry.types.map((typeId) => {
+    const type = S.typeById.get(typeId);
+    return `<i class="roster__type" style="--type:${type ? type.color : "#999"}" title="${escapeHTML(type ? type.name : typeId)}"></i>`;
+  }).join("");
+}
+
+function spriteStyle(entry) {
+  const first = S.typeById.get(entry.types[0]);
+  const second = S.typeById.get(entry.types[1] || entry.types[0]);
+  return `--type-a:${first ? first.color : "#999"};--type-b:${second ? second.color : "#999"}`;
+}
+
+function entrySprite(entry, { className = "", decorative = false } = {}) {
+  const classes = `sprite-disc${entry.isMega ? " sprite-disc--mega" : ""}${entry.sprite ? "" : " sprite-disc--missing"}${className ? ` ${className}` : ""}`;
+  const initial = entry.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "?";
+  if (!entry.sprite) {
+    return `<span class="${classes}" style="${spriteStyle(entry)}" data-initial="${escapeHTML(initial)}"${decorative ? ' aria-hidden="true"' : ""}></span>`;
+  }
+  return `<span class="${classes}" style="${spriteStyle(entry)}" data-initial="${escapeHTML(initial)}"><img src="${escapeHTML(entry.sprite)}" alt="" width="39" height="39" loading="lazy" decoding="async"></span>`;
+}
+
+function entrySpriteButton(entry) {
+  const classes = `entry__sprite sprite-disc${entry.isMega ? " sprite-disc--mega" : ""}${entry.sprite ? "" : " sprite-disc--missing"}`;
+  const initial = entry.name.replace(/[^A-Za-z0-9]/g, "").slice(0, 1).toUpperCase() || "?";
+  return `<button class="${classes}" style="${spriteStyle(entry)}" type="button" data-action="detail" data-id="${escapeHTML(entry.id)}" aria-label="Ver ficha de ${escapeHTML(entry.name)}" data-initial="${escapeHTML(initial)}">${entry.sprite ? `<img src="${escapeHTML(entry.sprite)}" alt="" width="39" height="39" loading="lazy" decoding="async">` : ""}</button>`;
+}
+
+function recentSprite(entry) {
+  if (!entry.sprite) return entrySprite(entry, { className: "recent-sprite" });
+  return `<img src="${escapeHTML(entry.sprite)}" alt="" width="28" height="28" loading="lazy" decoding="async">`;
+}
+
+function typeNames(entry) {
+  return entry.types.map((typeId) => S.typeById.get(typeId)?.name || typeId).join(" y ");
+}
+
+/* --------------------------------------------------------------------------
+   Carga y normalización
+   -------------------------------------------------------------------------- */
+
+async function loadCatalog() {
+  const response = await fetch("data/pokedex.json", { cache: "no-cache" });
+  if (!response.ok) throw new Error(`No se pudo cargar data/pokedex.json (${response.status}).`);
+  const catalog = await response.json();
+  S.catalog = catalog;
+  S.typeById = new Map(catalog.types.map((type) => [type.id, type]));
+  S.masterEntries = catalog.entries.map(normalizeMasterEntry);
+}
+
+function normalizeMasterEntry(entry) {
+  const typeSetsLabeled = Array.isArray(entry.typeSets) ? entry.typeSets : [];
+  const typeSets = typeSetsLabeled.length
+    ? typeSetsLabeled.map((typeSet) => typeSet.types)
+    : [entry.types];
+  return {
+    id: entry.id,
+    leagueEntryId: null,
+    name: entry.name,
+    order: entry.order,
+    price: entry.price,
+    types: entry.types,
+    typeSets,
+    styleSets: typeSetsLabeled,
+    isMega: entry.isMega,
+    baseSpecies: entry.baseSpecies,
+    aliases: entry.aliases || [],
+    sprite: entry.sprite,
+    spriteApproximate: Boolean(entry.spriteApproximate),
+    haystack: buildHaystack(entry),
+  };
+}
+
+function normalizeLeagueEntry(entry) {
+  const typeSetsLabeled = Array.isArray(entry.type_sets) ? entry.type_sets : [];
+  const typeSets = typeSetsLabeled.length
+    ? typeSetsLabeled.map((typeSet) => typeSet.types)
+    : [entry.types];
+  return {
+    id: entry.entry_id,
+    leagueEntryId: entry.id,
+    name: entry.name,
+    order: entry.entry_order,
+    price: entry.price,
+    types: entry.types,
+    typeSets,
+    styleSets: typeSetsLabeled,
+    isMega: entry.is_mega,
+    baseSpecies: entry.base_species,
+    aliases: entry.aliases || [],
+    sprite: entry.sprite,
+    spriteApproximate: Boolean(entry.sprite_approximate),
+    haystack: buildHaystack({
+      name: entry.name,
+      aliases: entry.aliases || [],
+      types: entry.types,
+      isMega: entry.is_mega,
+      baseSpecies: entry.base_species,
+    }),
+  };
+}
+
+function buildHaystack(entry) {
+  const names = entry.types.map((typeId) => S.typeById.get(typeId)?.name || "");
+  return normalizeSearch([
+    entry.name,
+    ...(entry.aliases || []),
+    ...names,
+    entry.isMega ? "mega" : "",
+    entry.baseSpecies || "",
+  ].join(" "));
+}
+
+function normalizeLeague(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    season: row.season,
+    status: row.status,
+    phase: row.phase,
+    paused: row.paused,
+    rounds: row.rounds,
+    budget: row.budget,
+    minSpend: row.min_spend,
+    maxParticipants: row.max_participants,
+    dataVersion: row.data_version,
+    currentPickNumber: row.current_pick_number,
+    createdAt: row.created_at,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+    archivedAt: row.archived_at,
+  };
+}
+
+async function fetchBundle(league) {
+  const [entriesResult, participantsResult, orderResult, picksResult, queueResult, historyResult] = await Promise.all([
+    supabase.from("league_entries").select("*").eq("league_id", league.id).order("entry_order"),
+    supabase.from("participants").select("*").eq("league_id", league.id).order("created_at"),
+    supabase.from("league_order").select("*").eq("league_id", league.id).order("pick_number"),
+    supabase.from("picks").select("*").eq("league_id", league.id).order("created_at"),
+    supabase.from("penalty_queue").select("*").eq("league_id", league.id).order("slot"),
+    supabase.from("history").select("*").eq("league_id", league.id).order("created_at", { ascending: false }).limit(20),
+  ]);
+
+  for (const result of [entriesResult, participantsResult, orderResult, picksResult, queueResult, historyResult]) {
+    if (result.error) throw result.error;
+  }
+
+  const entries = entriesResult.data.map(normalizeLeagueEntry);
+  const entryByLeagueId = new Map(entries.map((entry) => [entry.leagueEntryId, entry]));
+
+  return {
+    entries,
+    participants: participantsResult.data.map((participant) => ({
+      id: participant.id,
+      leagueId: participant.league_id,
+      name: participant.name,
+      nameKey: participant.name_key,
+      color: participant.color,
+      penaltyPicks: participant.penalty_picks,
+      createdAt: participant.created_at,
+    })),
+    order: orderResult.data.map((slot) => ({
+      pickNumber: slot.pick_number,
+      round: slot.round,
+      participantId: slot.participant_id,
+    })),
+    picks: picksResult.data.map((pick) => ({
+      id: pick.id,
+      leagueEntryId: pick.league_entry_id,
+      entryId: entryByLeagueId.get(pick.league_entry_id)?.id || null,
+      participantId: pick.participant_id,
+      pickNumber: pick.pick_number,
+      round: pick.round,
+      kind: pick.kind,
+      price: pick.price,
+      createdBy: pick.created_by,
+      createdAt: pick.created_at,
+    })),
+    queue: queueResult.data.map((row) => ({
+      id: row.id,
+      slot: row.slot,
+      penaltyRound: row.penalty_round,
+      participantId: row.participant_id,
+      consumedPickId: row.consumed_pick_id,
+    })),
+    history: historyResult.data.map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      text: item.text,
+      detail: item.detail,
+      createdAt: item.created_at,
+    })),
+  };
+}
+
+function clearLeagueData() {
+  S.league = null;
+  S.token = null;
+  S.entries = S.masterEntries;
+  S.participants = [];
+  S.order = [];
+  S.picks = [];
+  S.queue = [];
+  S.history = [];
+  S.inviteInfo = null;
+  S.isArchiveView = false;
+}
+
+async function loadActiveLeague() {
+  if (!supabase) return;
+  const result = await supabase
+    .from("leagues")
+    .select("*")
+    .neq("status", "archived")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (result.error) throw result.error;
+  if (!result.data) {
+    clearLeagueData();
+    return;
+  }
+  const league = normalizeLeague(result.data);
+  const bundle = await fetchBundle(league);
+  S.league = league;
+  Object.assign(S, bundle);
+  S.isArchiveView = false;
+  S.token = null;
+  S.inviteInfo = null;
+
+  if (S.isAdmin) {
+    const tokenResult = await supabase
+      .from("league_invite_tokens")
+      .select("token")
+      .eq("league_id", league.id)
+      .maybeSingle();
+    if (!tokenResult.error) S.token = tokenResult.data?.token || null;
+  }
+
+  if (league.status === "registration" && S.inviteToken) {
+    const invite = await supabase.rpc("inspect_invite", { p_token: S.inviteToken });
+    S.inviteInfo = invite.error ? { valid: false } : invite.data;
+  } else if (league.status === "registration") {
+    S.inviteInfo = null;
+  }
+}
+
+async function loadArchivedLeague(id) {
+  const result = await supabase
+    .from("leagues")
+    .select("*")
+    .eq("id", id)
+    .eq("status", "archived")
+    .maybeSingle();
+  if (result.error) throw result.error;
+  if (!result.data) {
+    throw new Error("Esa liga archivada no existe o ya no está disponible.");
+  }
+  const league = normalizeLeague(result.data);
+  const bundle = await fetchBundle(league);
+  S.league = league;
+  Object.assign(S, bundle);
+  S.isArchiveView = true;
+  S.token = null;
+  S.inviteInfo = null;
+}
+
+async function loadArchivedList() {
+  const result = await supabase
+    .from("leagues")
+    .select("*")
+    .eq("status", "archived")
+    .order("archived_at", { ascending: false });
+  if (result.error) throw result.error;
+  S.archivedList = result.data.map(normalizeLeague);
+}
+
+async function refreshAuth() {
+  if (!supabase) return;
+  try {
+    const { data } = await supabase.auth.getSession();
+    S.session = data?.session || null;
+    if (!S.session) {
+      S.isAdmin = false;
+      return;
+    }
+    const adminResult = await supabase
+      .from("admins")
+      .select("user_id")
+      .eq("user_id", S.session.user.id)
+      .maybeSingle();
+    S.isAdmin = !adminResult.error && Boolean(adminResult.data);
+  } catch (error) {
+    S.isAdmin = false;
+  }
+}
+
+function reconcileIdentity() {
+  if (S.isArchiveView || !S.league || !S.identity) return;
+  if (S.identity.leagueId !== S.league.id) return;
+  if (S.participants.some((participant) => participant.id === S.identity.participantId)) return;
+  saveIdentity(null);
+  S.notice = "Tu plaza ya no existe en esta liga. Pide un enlace nuevo al admin si quieres volver a entrar.";
+}
+
+async function refresh() {
+  if (!supabase) {
+    if (S.error) renderErrorPage(S.error);
+    else render();
+    return;
+  }
+  if (refreshRunning) {
+    refreshQueued = true;
+    return;
+  }
+  refreshRunning = true;
+  try {
+    do {
+      refreshQueued = false;
+      await doRefresh();
+    } while (refreshQueued);
+  } catch (error) {
+    S.error = error;
+    renderErrorPage(error);
+  } finally {
+    refreshRunning = false;
+  }
+}
+
+async function doRefresh() {
+  if (!supabase) return;
+  const route = parseRoute();
+  S.view = route.view;
+  S.archiveId = route.id || null;
+
+  if (route.view === "archive" && route.id) {
+    await loadArchivedLeague(route.id);
+  } else if (route.view === "archive") {
+    clearLeagueData();
+    await loadArchivedList();
+  } else {
+    S.archivedList = S.archivedList || null;
+    await loadActiveLeague();
+  }
+
+  S.notice = null;
+  reconcileIdentity();
+  S.error = null;
+  S.ready = true;
+  render();
+  await syncRealtime().catch(() => {
+    S.online = false;
+  });
+}
+
+/* --------------------------------------------------------------------------
+   Estado derivado
+   -------------------------------------------------------------------------- */
+
+function getParticipant(participantId) {
+  return S.participants.find((participant) => participant.id === participantId)
+    || { id: participantId, name: "Sin nombre", color: "#7b877f" };
+}
+
+function getEntry(entryId) {
+  return S.entries.find((entry) => entry.id === entryId) || null;
+}
+
+function getLeagueEntry(leagueEntryId) {
+  return S.entries.find((entry) => entry.leagueEntryId === leagueEntryId) || null;
+}
+
+function getEntryPick(entryId) {
+  return S.picks.find((pick) => pick.entryId === entryId) || null;
+}
+
+function draftPicks() {
+  return S.picks.filter((pick) => pick.kind !== "edit");
+}
+
+function getPickByNumber() {
+  const map = new Map();
+  for (const pick of S.picks) {
+    if (pick.pickNumber !== null) map.set(pick.pickNumber, pick);
+  }
+  return map;
+}
+
+function getTeam(participantId) {
+  const participant = getParticipant(participantId);
+  const picks = S.picks
+    .filter((pick) => pick.participantId === participantId)
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+    .map((pick) => ({ ...pick, entry: getLeagueEntry(pick.leagueEntryId) }))
+    .filter((pick) => Boolean(pick.entry));
+  const spent = picks.reduce((sum, pick) => sum + pick.price, 0);
+  return {
+    participant,
+    picks,
+    spent,
+    count: picks.length,
+    remaining: settings().budget - spent,
+    megaCount: picks.filter((pick) => pick.entry.isMega).length,
+  };
+}
+
+function getTeams() {
+  return S.participants.map((participant) => getTeam(participant.id));
+}
+
+function teamIsValid(team) {
+  const config = settings();
+  return team.count === config.rounds
+    && team.spent >= config.minSpend
+    && team.spent <= config.budget;
+}
+
+function getCurrentTurn() {
+  if (!S.league || S.league.status !== "draft") return null;
+  if (S.league.phase === "penalty") {
+    const row = S.queue.find((item) => !item.consumedPickId);
+    if (!row) return null;
+    return {
+      participantId: row.participantId,
+      pickNumber: null,
+      round: row.penaltyRound,
+      kind: "penalty",
+      queueId: row.id,
+    };
+  }
+  const slot = S.order.find((item) => item.pickNumber === S.league.currentPickNumber);
+  if (!slot) return null;
+  return {
+    participantId: slot.participantId,
+    pickNumber: slot.pickNumber,
+    round: slot.round,
+    kind: "normal",
+  };
+}
+
+function canPickNow() {
+  if (!S.league || S.league.status !== "draft") return false;
+  const turn = getCurrentTurn();
+  if (!turn) return false;
+  if (S.isAdmin) return true;
+  if (S.league.paused) return false;
+  if (!S.identity) return false;
+  return S.identity.leagueId === S.league.id && S.identity.participantId === turn.participantId;
+}
+
+function isOwnParticipant(participantId) {
+  return Boolean(S.identity && S.identity.leagueId === S.league?.id && S.identity.participantId === participantId);
+}
+
+function getFavoriteEntries() {
+  return S.favorites.map((entryId) => getEntry(entryId)).filter(Boolean);
+}
+
+function getFavoriteTotal() {
+  return getFavoriteEntries().reduce((sum, entry) => sum + entry.price, 0);
+}
+
+function favoriteTotalMarkup() {
+  return `<span class="fav-total" title="Precio total de todos tus favoritos">Total <strong>${getFavoriteTotal()}</strong> pts</span>`;
+}
+
+function favoriteSortMarkup() {
+  return `
+    <label class="fav-sort">
+      <span>Orden</span>
+      <select data-fav-sort aria-label="Ordenar favoritos">
+        ${Object.entries(FAVORITE_SORTS).map(([value, label]) => `<option value="${value}"${S.favoriteSort === value ? " selected" : ""}>${escapeHTML(label)}</option>`).join("")}
+      </select>
+    </label>
+  `;
+}
+
+function sortFavoriteEntries(entries) {
+  const sorted = [...entries];
+  if (S.favoriteSort === "price") {
+    return sorted.sort((a, b) => (b.price - a.price) || a.name.localeCompare(b.name, "es"));
+  }
+  if (S.favoriteSort === "name") {
+    return sorted.sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" }));
+  }
+  return entries;
+}
+
+function typeMatchCount(entry) {
+  if (S.filters.types.length < 2) return 1;
+  const matched = new Set();
+  entry.typeSets.forEach((typeSet) => {
+    typeSet.forEach((typeId) => {
+      if (S.filters.types.includes(typeId)) matched.add(typeId);
+    });
+  });
+  return matched.size;
+}
+
+function getFilteredEntries() {
+  const favoriteSet = new Set(S.favorites);
+  const selectedTypes = S.filters.types;
+  const query = normalizeSearch(S.filters.query);
+  const priceTest = PRICE_FILTERS[S.filters.price] || PRICE_FILTERS.all;
+
+  const filtered = S.entries.filter((entry) => {
+    const picked = Boolean(getEntryPick(entry.id));
+    const isFavorite = favoriteSet.has(entry.id);
+    if (S.filters.availability === "available" && picked && !isFavorite) return false;
+    if (S.filters.availability === "picked" && !picked) return false;
+    if (S.filters.favoritesOnly && !isFavorite) return false;
+    if (S.filters.mega === "only" && !entry.isMega) return false;
+    if (S.filters.mega === "exclude" && entry.isMega) return false;
+    if (!priceTest.test(entry.price)) return false;
+    if (query && !entry.haystack.includes(query)) return false;
+    if (selectedTypes.length) {
+      const matchesType = entry.typeSets.some((typeSet) => (
+        typeSet.some((typeId) => selectedTypes.includes(typeId))
+      ));
+      if (!matchesType) return false;
+    }
+    return true;
+  });
+
+  const originalIndex = new Map(filtered.map((entry, index) => [entry.id, index]));
+  const listSort = S.filters.sort || "default";
+
+  if (listSort === "price-desc" || listSort === "price-asc") {
+    const direction = listSort === "price-desc" ? -1 : 1;
+    return [...filtered].sort((a, b) => (
+      (a.price - b.price) * direction
+      || originalIndex.get(a.id) - originalIndex.get(b.id)
+    ));
+  }
+
+  if (listSort === "name-asc" || listSort === "name-desc") {
+    const direction = listSort === "name-asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => (
+      a.name.localeCompare(b.name, "es", { numeric: true, sensitivity: "base" }) * direction
+      || originalIndex.get(a.id) - originalIndex.get(b.id)
+    ));
+  }
+
+  if (selectedTypes.length < 2) {
+    if (!query) return filtered;
+    return [...filtered].sort((a, b) => {
+      const exactA = normalizeSearch(a.name) === query ? 1 : 0;
+      const exactB = normalizeSearch(b.name) === query ? 1 : 0;
+      return (exactB - exactA) || (originalIndex.get(a.id) - originalIndex.get(b.id));
+    });
+  }
+
+  return filtered
+    .map((entry, index) => ({ entry, index, count: typeMatchCount(entry) }))
+    .sort((a, b) => (b.count - a.count) || (a.index - b.index))
+    .map((item) => item.entry);
+}
+
+function splitPool(entries) {
+  const favoriteSet = new Set(S.favorites);
+  const filteredIds = new Set(entries.map((entry) => entry.id));
+  const favorites = sortFavoriteEntries(
+    S.favorites
+      .map((entryId) => getEntry(entryId))
+      .filter((entry) => entry && filteredIds.has(entry.id)),
+  );
+  const rest = entries.filter((entry) => !favoriteSet.has(entry.id));
+  return { favorites, rest };
+}
+
+function hasActiveFilters() {
+  return Boolean(
+    S.filters.query.trim()
+    || S.filters.availability !== "available"
+    || S.filters.mega !== "all"
+    || S.filters.price !== "all"
+    || S.filters.types.length
+    || S.filters.favoritesOnly
+  );
+}
+
+function activeFilterCount() {
+  let count = 0;
+  if (S.filters.query.trim()) count += 1;
+  if (S.filters.availability !== "available") count += 1;
+  if (S.filters.mega !== "all") count += 1;
+  if (S.filters.price !== "all") count += 1;
+  if (S.filters.types.length) count += 1;
+  if (S.filters.favoritesOnly) count += 1;
+  return count;
+}
+
+/* --------------------------------------------------------------------------
+   Rutas y cabecera
+   -------------------------------------------------------------------------- */
+
+function parseRoute() {
+  const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0];
+  const parts = raw.split("/").filter(Boolean);
+  const view = parts[0] || "draft";
+  if (view === "archive" && parts[1]) return { view: "archive", id: parts[1] };
+  if (["draft", "teams", "rules", "archive", "admin", "recover"].includes(view)) return { view, id: null };
+  return { view: "draft", id: null };
+}
+
+function navigate(view) {
+  const next = `#/${view}`;
+  if (window.location.hash === next) {
+    render();
+  } else {
+    window.location.hash = next;
+  }
+}
+
+function updateHeader() {
+  const nameNode = $("#league-name");
+  const statusNode = $("#league-status");
+  const archiveList = S.view === "archive" && !S.archiveId;
+
+  if (nameNode) {
+    if (archiveList) nameNode.textContent = "Archivo de ligas";
+    else if (S.league) nameNode.textContent = S.league.name;
+    else nameNode.textContent = "Sin liga activa";
+  }
+
+  if (statusNode) {
+    const status = archiveList ? "archived" : S.league?.status;
+    statusNode.textContent = archiveList ? "Archivadas" : (STATUS_LABEL[status] || "Sin liga");
+    statusNode.className = `status-badge status-badge--${status || "registration"}`;
+  }
+
+  $$(".main-nav a").forEach((link) => {
+    if (link.dataset.nav === S.view) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+
+  const adminLink = $("#nav-admin");
+  if (adminLink) adminLink.hidden = !S.isAdmin;
+
+  const chip = $("#identity-chip");
+  if (chip) {
+    const participant = S.league
+      ? S.participants.find((item) => isOwnParticipant(item.id))
+      : null;
+    if (participant && S.view !== "admin") {
+      chip.hidden = false;
+      chip.innerHTML = `<span class="main-nav__identity-dot" aria-hidden="true"></span>${escapeHTML(participant.name)} · tú`;
+    } else {
+      chip.hidden = true;
+      chip.innerHTML = "";
+    }
+  }
+
+  const leagueLabel = S.league
+    ? S.league.name
+    : S.view === "archive"
+      ? "Archivo"
+      : "Sin liga activa";
+  document.title = `${S.catalog?.meta?.product || "Draft Nacional Dobles"} · ${leagueLabel}`;
+}
+
+function updateBanner() {
+  const banner = $("#global-banner");
+  if (!banner) return;
+
+  let message = "";
+  if (S.league && S.league.status === "draft" && S.league.paused) {
+    message = `${icon("pause")} <span><strong>Draft pausado por el admin.</strong> Los participantes no pueden elegir; el admin puede corregir o reanudar.</span>`;
+  } else if (!S.online) {
+    message = `${icon("wifi-off")} <span><strong>Sin conexión en tiempo real.</strong> Recarga para ver los últimos cambios antes de elegir.</span>`;
+  } else if (S.notice) {
+    message = `${icon("info")} <span>${escapeHTML(S.notice)}</span>`;
+  }
+
+  banner.hidden = !message;
+  banner.innerHTML = message;
+}
+
+/* --------------------------------------------------------------------------
+   Render principal
+   -------------------------------------------------------------------------- */
+
+function render() {
+  const main = $("#main");
+  if (!main || !S.catalog) return;
+
+  const active = document.activeElement;
+  const restoreFocus = active
+    && main.contains(active)
+    && active.id
+    ? {
+      id: active.id,
+      start: typeof active.selectionStart === "number" ? active.selectionStart : null,
+      end: typeof active.selectionEnd === "number" ? active.selectionEnd : null,
+    }
+    : null;
+
+  if (!CONFIGURED) {
+    S.view = parseRoute().view;
+    main.innerHTML = S.view === "rules" ? renderRulesPage() : renderSetupPage();
+    updateHeader();
+    updateBanner();
+    return;
+  }
+
+  if (S.error && !S.ready) {
+    renderErrorPage(S.error);
+    return;
+  }
+
+  if (!S.ready) return;
+
+  S.view = parseRoute().view;
+  if (S.view === "rules") {
+    main.innerHTML = renderRulesPage();
+  } else if (S.view === "teams") {
+    main.innerHTML = renderTeamsPage();
+  } else if (S.view === "archive") {
+    main.innerHTML = S.archiveId ? renderArchivedLeaguePage() : renderArchiveListPage();
+  } else if (S.view === "admin") {
+    main.innerHTML = S.isAdmin ? renderAdminPage() : renderLoginPage();
+  } else if (S.view === "recover") {
+    main.innerHTML = renderRecoverPage();
+  } else if (!S.league) {
+    main.innerHTML = renderNoLeaguePage();
+  } else if (S.league.status === "registration") {
+    main.innerHTML = renderRegistrationPage();
+  } else {
+    main.innerHTML = renderDraftPage();
+  }
+
+  updateHeader();
+  updateBanner();
+  updateFilterChrome();
+
+  if (restoreFocus) {
+    const node = document.getElementById(restoreFocus.id);
+    if (node) {
+      node.focus({ preventScroll: true });
+      if (restoreFocus.start !== null && typeof node.setSelectionRange === "function") {
+        try {
+          node.setSelectionRange(restoreFocus.start, restoreFocus.end ?? restoreFocus.start);
+        } catch (error) {
+          /* algunos inputs no permiten selección */
+        }
+      }
+    }
+  }
+}
+
+function renderSetupPage() {
+  return `
+    <div class="setup-shell">
+      <section class="setup-card">
+        <p class="eyebrow"><span class="dot"></span>Configuración pendiente</p>
+        <h1>Falta conectar Supabase.</h1>
+        <p class="setup-card__lead">La app ya está lista, pero <code>config.js</code> todavía tiene los valores de ejemplo. Rellena la URL del proyecto y la publishable key; la lista y los sprites funcionan sin conexión, pero la liga necesita la base de datos.</p>
+        <ol class="setup-steps">
+          <li><strong>Crea el proyecto</strong> en Supabase Free y aplica <code>supabase/migrations/0001_schema.sql</code>, <code>0002_rls.sql</code>, <code>0003_functions.sql</code>, <code>0004_realtime.sql</code>, <code>0005_recovery.sql</code> y <code>supabase/seed.sql</code>.</li>
+          <li><strong>Crea el usuario admin</strong> en Auth y añade su <code>user_id</code> a la tabla <code>admins</code>.</li>
+          <li><strong>Rellena</strong> <code>config.js</code> con <code>supabaseUrl</code> y <code>supabaseAnonKey</code>. Nunca pongas la secret key.</li>
+          <li><strong>Abre el panel</strong>, crea la liga y comparte el enlace de invitación.</li>
+        </ol>
+        <p class="form-hint">Los detalles de despliegue viven en el ticket 10. Los datos de la lista están en <code>data/pokedex.json</code> y se siembran con <code>python tools/build_seed_sql.py</code>.</p>
+        <div class="setup-actions">
+          <a class="btn btn--ghost" href="#/rules">Ver el formato</a>
+          <a class="btn btn--ghost" href="#/draft">Volver al inicio</a>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderErrorPage(error) {
+  const main = $("#main");
+  if (!main) return;
+  const message = error instanceof Error ? error.message : String(error || "Error desconocido.");
+  main.innerHTML = `
+    <div class="setup-shell">
+      <section class="setup-card setup-card--error">
+        <p class="eyebrow"><span class="dot"></span>No se pudo cargar</p>
+        <h1>La liga no responde.</h1>
+        <p class="setup-card__lead">${escapeHTML(message)}</p>
+        <p class="form-hint">Comprueba la conexión y que las migraciones estén aplicadas. Si el problema sigue, revisa la consola del navegador.</p>
+        <div class="setup-actions">
+          <button class="btn btn--primary" type="button" data-action="retry">${icon("refresh")} Reintentar</button>
+          <a class="btn btn--ghost" href="#/draft">Volver al draft</a>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderLoading() {
+  const main = $("#main");
+  if (!main) return;
+  main.innerHTML = `
+    <div class="loading-state" role="status">
+      <span class="loading-state__mark"></span>
+      <p>Cargando la liga…</p>
+    </div>
+  `;
+}
+
+/* --------------------------------------------------------------------------
+   Vistas públicas
+   -------------------------------------------------------------------------- */
+
+function renderNoLeaguePage() {
+  const meta = S.catalog.meta;
+  return `
+    <section class="page-hero band">
+      <div class="band__inner page-hero__grid">
+        <div>
+          <p class="eyebrow"><span class="dot"></span>Sin liga activa</p>
+          <h1>La mesa aún no está abierta.</h1>
+          <p class="page-hero__copy">Cuando el admin cree la liga, aquí aparecerá la inscripción con su enlace. Mientras tanto puedes explorar los ${meta.entryCount} Pokémon, sus precios y tus favoritos.</p>
+          ${S.isAdmin ? `
+            <div class="hero-actions">
+              <button class="btn btn--green" type="button" data-action="new-league">Crear liga ${icon("arrow-right")}</button>
+              <a class="btn btn--ghost" href="#/admin">Ir al panel</a>
+            </div>
+          ` : `
+            <div class="hero-actions">
+              <a class="btn btn--ghost" href="#/rules">Leer el formato</a>
+              <a class="btn btn--ghost" href="#/archive">Ver ligas archivadas</a>
+            </div>
+          `}
+        </div>
+        <div class="page-hero__stats">
+          <div class="hero-stat"><strong>${meta.entryCount}</strong><span>entradas</span></div>
+          <div class="hero-stat"><strong>${meta.megaCount}</strong><span>Megas</span></div>
+          <div class="hero-stat"><strong>${meta.rounds}</strong><span>picks por equipo</span></div>
+        </div>
+      </div>
+    </section>
+    <div class="draft-page">
+      <section class="pool-shell" aria-labelledby="pool-title">
+        ${renderToolbar()}
+        <div id="pool" class="pool">${renderPool()}</div>
+      </section>
+      <aside class="draft-rail" aria-label="Información">
+        <section class="rail-card">
+          <div class="rail-card__head"><h2>Cómo funciona</h2><span>Formato</span></div>
+          <div class="rail-empty" style="display:grid;gap:10px">
+            <p><strong>${meta.rounds} picks</strong> por equipo, con presupuesto ${meta.minSpend}–${meta.budget}.</p>
+            <p><strong>Una entrada</strong> solo puede pertenecer a un equipo.</p>
+            <p><strong>Favoritos</strong> en este navegador, con total y orden propio.</p>
+          </div>
+          <a class="rail-card__link" href="#/rules">Leer el formato completo ${icon("arrow-right")}</a>
+        </section>
+      </aside>
+    </div>
+  `;
+}
+
+function renderRegistrationPage() {
+  const config = settings();
+  return `
+    <section class="registration-hero band" aria-labelledby="registration-title">
+      <div class="band__inner registration-hero__grid">
+        <div class="registration-hero__copy">
+          <p class="eyebrow"><span class="dot"></span>Inscripción abierta</p>
+          <h1 id="registration-title">La mesa está abierta.</h1>
+          <p>Una liga, ${S.entries.length} Pokémon y un presupuesto de ${config.budget} puntos. Apúntate con el enlace del admin, marca tus favoritos y espera a que empiece el draft.</p>
+          <div class="registration-stats">
+            <div class="registration-stat"><strong>${S.participants.length} / ${config.maxParticipants}</strong><span>plazas</span></div>
+            <div class="registration-stat"><strong>8</strong><span>mínimo para abrir</span></div>
+            <div class="registration-stat"><strong>${config.rounds}</strong><span>picks por equipo</span></div>
+            <div class="registration-stat"><strong>${config.minSpend}–${config.budget}</strong><span>presupuesto final</span></div>
+          </div>
+        </div>
+        ${renderJoinTicket()}
+      </div>
+    </section>
+    ${renderParticipantStrip()}
+    <div class="draft-page">
+      <section class="pool-shell" aria-labelledby="registration-list-title">
+        <div class="registration-list-head">
+          <div>
+            <p class="eyebrow"><span class="dot"></span>La lista</p>
+            <h2 id="registration-list-title">${S.entries.length} Pokémon. Precios congelados.</h2>
+          </div>
+          <p>Puedes explorarla antes de que empiece el draft. Los favoritos se guardan en este navegador.</p>
+        </div>
+        ${renderToolbar()}
+        <div id="pool" class="pool">${renderPool(false)}</div>
+      </section>
+      <aside class="draft-rail" aria-label="Información de la inscripción">
+        ${renderRegistrationRail()}
+      </aside>
+    </div>
+  `;
+}
+
+function renderJoinTicket() {
+  const config = settings();
+  const joined = S.identity && S.league && S.identity.leagueId === S.league.id
+    ? S.participants.find((participant) => participant.id === S.identity.participantId)
+    : null;
+  const full = S.participants.length >= config.maxParticipants;
+  const info = S.inviteInfo;
+  let body = "";
+
+  if (joined) {
+    body = `
+      <div class="join-success">
+        <p class="join-success__title">${icon("check")} Ya estás dentro como ${escapeHTML(joined.name)}</p>
+        <p class="form-hint">Tu identidad está guardada en este navegador. Puedes cambiar el nombre hasta que el admin abra el draft; después queda bloqueado.</p>
+        <div class="invite-actions">
+          <button class="btn btn--small btn--ghost" type="button" data-action="self-rename">${icon("edit")} Cambiar nombre</button>
+        </div>
+      </div>
+    `;
+  } else if (full) {
+    body = `
+      <div class="join-notice">
+        <p class="join-notice__title">${icon("users")} La liga está completa</p>
+        <p>Se han ocupado las ${config.maxParticipants} plazas. Si alguien libera una, el enlace volverá a funcionar.</p>
+      </div>
+    `;
+  } else if (!S.inviteToken) {
+    body = `
+      <div class="join-notice">
+        <p class="join-notice__title">${icon("lock")} La inscripción es por invitación</p>
+        <p>Este enlace no incluye token. Pide al organizador el enlace completo; sin él no se puede crear una plaza.</p>
+        <p class="form-hint">La lista sigue siendo pública: puedes mirar precios y tipos mientras tanto.</p>
+      </div>
+    `;
+  } else if (info && !info.valid) {
+    body = `
+      <div class="join-notice">
+        <p class="join-notice__title">${icon("lock")} Enlace no válido</p>
+        <p>Este enlace ha caducado o la inscripción ya está cerrada. Pide uno nuevo al organizador.</p>
+      </div>
+    `;
+  } else {
+    body = `
+      <form class="join-form" id="join-form" novalidate>
+        <div class="join-form__row">
+          <label class="field__label" for="join-name">Tu nombre</label>
+          <input class="input" id="join-name" name="name" type="text" minlength="2" maxlength="100" placeholder="Cómo te llamas en la liga" autocomplete="nickname" required>
+        </div>
+        <p class="form-hint">Entre 2 y 100 caracteres. Sin cuentas ni contraseñas: este navegador guarda tu identidad y tu secreto.</p>
+        <p class="form-error" data-join-error hidden></p>
+        <button class="btn btn--primary btn--full" type="submit">Apuntarme ${icon("arrow-right")}</button>
+        <p class="form-hint">La inscripción se cierra cuando el admin abre el draft. El nombre debe ser único (sin distinguir mayúsculas ni tildes).</p>
+      </form>
+    `;
+  }
+
+  return `
+    <aside class="join-ticket" aria-labelledby="join-title">
+      <div class="join-ticket__head">
+        <div>
+          <p>Inscripción</p>
+          <strong id="join-title">${S.participants.length} / ${config.maxParticipants} plazas</strong>
+        </div>
+        <span class="badge badge--soft">${joined ? "Dentro" : info?.valid ? "Enlace válido" : "Sin enlace"}</span>
+      </div>
+      <div class="join-ticket__body">
+        <h2>Entra en la mesa</h2>
+        <p class="join-ticket__intro">Un nombre único, ${config.rounds} picks y una lista enorme. El rango cómodo es 8–${S.catalog.meta.recommendedMaxParticipants}; el máximo por presupuesto es ${config.maxParticipants}.</p>
+        ${body}
+      </div>
+    </aside>
+  `;
+}
+
+function renderParticipantStrip() {
+  return `
+    <section class="participant-strip" aria-label="Participantes inscritos">
+      <p class="participant-strip__label">En la mesa · ${S.participants.length} de ${settings().maxParticipants}</p>
+      <div class="participant-strip__list">
+        ${S.participants.length ? S.participants.map((participant) => `
+          <span class="participant-pill${isOwnParticipant(participant.id) ? " participant-pill--you" : ""}">
+            <span class="participant-pill__avatar" style="--team:${escapeHTML(participant.color)}">${escapeHTML(participantInitial(participant.name))}</span>
+            ${escapeHTML(participant.name)}${isOwnParticipant(participant.id) ? " · tú" : ""}
+          </span>
+        `).join("") : '<span class="form-hint">Todavía no hay nadie. Sé el primero en apuntarte.</span>'}
+      </div>
+    </section>
+  `;
+}
+
+function renderRegistrationRail() {
+  const config = settings();
+  return `
+    <section class="rail-card">
+      <div class="rail-card__head"><h2>Cómo va</h2><span>Inscripción</span></div>
+      <div class="admin-now" style="grid-template-columns:1fr;padding:14px;border:0;background:transparent">
+        <div>
+          <p class="admin-now__eyebrow">Plazas</p>
+          <p class="admin-now__name" style="font-size:34px">${S.participants.length} <span style="font-size:15px;color:inherit;opacity:.68">de ${config.maxParticipants}</span></p>
+          <p class="admin-now__meta">Mínimo 8 para abrir el draft.</p>
+        </div>
+      </div>
+    </section>
+    <section class="rail-card">
+      <div class="rail-card__head"><h2>Reglas rápidas</h2><span>Formato</span></div>
+      <div class="rail-empty" style="display:grid;gap:10px">
+        <p><strong>${config.rounds} picks</strong> por participante. La lista no se repite.</p>
+        <p><strong>${config.minSpend}–${config.budget} pts</strong> al cerrar el equipo. El servidor bloquea un pick que haga imposible el rango.</p>
+        <p><strong>Orden serpiente</strong> sorteado una vez: ida y vuelta cada ronda.</p>
+        <p><strong>Megas</strong> son entradas aparte. Puedes tener varias; solo una por combate.</p>
+      </div>
+      <a class="rail-card__link" href="#/rules">Leer el formato completo ${icon("arrow-right")}</a>
+    </section>
+  `;
+}
+
+function renderDraftPage() {
+  return `
+    <section class="draft-hero band" aria-labelledby="draft-hero-title">
+      <div class="band__inner">
+        <div class="draft-hero__meta">
+          <span><span class="dot"></span><span class="draft-hero__live">${S.league.status === "final" ? "Draft cerrado" : "Draft en vivo"}</span></span>
+          <span>${escapeHTML(S.league.name)}${S.league.season ? ` · ${escapeHTML(S.league.season)}` : ""} · ${escapeHTML(S.catalog.meta.format)}</span>
+        </div>
+        ${renderTurnTicket()}
+      </div>
+    </section>
+    <div class="draft-page">
+      <section class="pool-shell" aria-labelledby="pool-title">
+        ${renderToolbar()}
+        <div id="pool" class="pool">${renderPool()}</div>
+      </section>
+      <aside class="draft-rail" aria-label="Información del draft">
+        ${renderRail()}
+      </aside>
+    </div>
+  `;
+}
+
+function renderTurnTicket() {
+  if (S.league.status === "final") {
+    const picks = draftPicks();
+    const total = picks.reduce((sum, pick) => sum + pick.price, 0);
+    const teams = getTeams();
+    const valid = teams.filter(teamIsValid).length;
+    return `
+      <div class="ticket ticket--final" id="draft-hero-title">
+        <div class="ticket__main">
+          <div class="ticket__eyebrow eyebrow"><span class="square"></span>Draft completado</div>
+          <h1 class="ticket__name">La mesa está servida.</h1>
+          <div class="ticket__meta">
+            <span><strong class="strong">${S.participants.length}</strong> equipos</span>
+            <span><strong class="strong">${picks.length}</strong> picks</span>
+            <span><strong class="strong">${total}</strong> pts en juego</span>
+            <span>${valid} de ${teams.length} equipos válidos</span>
+          </div>
+          <div class="ticket__progress">
+            <div class="ticket__bar" aria-hidden="true"><span style="width:100%"></span></div>
+            <span class="ticket__progress-label">${picks.length} / ${S.order.length} picks</span>
+          </div>
+          <div class="ticket__footer">
+            <p class="ticket__note">${icon("info")} Los equipos quedan guardados. ${S.isAdmin ? "Puedes revisarlos, editarlos desde el panel o archivar la liga." : "El admin puede revisar y archivar la liga."}</p>
+            <div class="ticket__actions">
+              <a class="btn btn--green" href="#/teams">Ver los equipos ${icon("arrow-right")}</a>
+              ${S.isAdmin ? `<button class="btn btn--ghost btn--small" type="button" data-action="archive">${icon("archive")} Archivar</button>` : ""}
+            </div>
+          </div>
+        </div>
+        <div class="ticket__stub">
+          <span class="ticket__stub-label">Picks</span>
+          <span class="ticket__stub-number">${String(picks.length).padStart(2, "0")}</span>
+          <span class="ticket__stub-total">de ${S.order.length}</span>
+          <span class="ticket__stub-rule"></span>
+          <span class="ticket__stub-round">${settings().rounds} rondas</span>
+          <span class="ticket__stub-direction">Draft cerrado</span>
+        </div>
+      </div>
+    `;
+  }
+
+  const turn = getCurrentTurn();
+  const team = turn ? getTeam(turn.participantId) : null;
+  const participant = team?.participant;
+  const config = settings();
+  const picks = draftPicks();
+  const progress = S.order.length ? Math.round((picks.length / S.order.length) * 100) : 0;
+  const direction = turn && turn.kind === "normal" && turn.round % 2 === 0 ? "vuelta" : "ida";
+  const currentName = participant ? participant.name : "Sin turno";
+  const remaining = team ? config.budget - team.spent : config.budget;
+  const yourTurn = team && isOwnParticipant(participant.id);
+  const pickLabel = turn?.kind === "penalty" ? "Repesca" : "Pick";
+  const pickNumber = turn?.kind === "penalty" ? "P" : (turn ? String(turn.pickNumber).padStart(2, "0") : "00");
+
+  return `
+    <div class="ticket" id="draft-hero-title">
+      <div class="ticket__main">
+        <div class="ticket__eyebrow eyebrow"><span class="square"></span>${turn?.kind === "penalty" ? "Fase de penalización" : "En el reloj"} ${S.isAdmin ? "· modo admin" : ""}</div>
+        <h1 class="ticket__name">${escapeHTML(currentName)}</h1>
+        <div class="ticket__meta">
+          <span class="ticket__team" style="--team:${escapeHTML(participant?.color || "#7b877f")}">${escapeHTML(participantInitial(currentName))}</span>
+          <span><strong class="strong">${team ? team.count : 0}</strong> de ${config.rounds} Pokémon</span>
+          <span><strong class="strong">${team ? team.spent : 0}</strong> pts gastados</span>
+          <span><strong class="strong" style="${remaining < 0 ? "color:var(--red-dark)" : ""}">${remaining}</strong> pts de saldo</span>
+        </div>
+        <div class="ticket__progress">
+          <div class="ticket__bar" role="progressbar" aria-valuemin="0" aria-valuemax="${S.order.length}" aria-valuenow="${picks.length}" aria-label="Progreso del draft">
+            <span style="width:${Math.min(progress, 100)}%"></span>
+          </div>
+          <span class="ticket__progress-label">${picks.length} de ${S.order.length} picks</span>
+        </div>
+        <div class="ticket__footer">
+          <p class="ticket__note">${icon("info")} ${
+            S.league.paused
+              ? "El draft está pausado. Espera a que el admin lo reanude."
+              : yourTurn
+                ? "Es tu turno: elige un Pokémon de la lista. El servidor comprueba disponibilidad y presupuesto."
+                : S.isAdmin
+                  ? "Puedes elegir por el participante en el reloj. El turno avanza solo."
+                  : `Espera tu turno. Cuando llegue, podrás elegir desde la lista.`
+          }</p>
+          <div class="ticket__actions">
+            ${yourTurn || S.isAdmin ? `<button class="btn btn--green btn--small" type="button" data-action="focus-pool">${icon("plus")} Elegir Pokémon</button>` : ""}
+            ${S.isAdmin ? `
+              <button class="btn btn--ghost btn--small" type="button" data-action="toggle-pause">${icon(S.league.paused ? "play" : "pause")} ${S.league.paused ? "Reanudar" : "Pausar"}</button>
+              ${picks.length ? `<button class="btn btn--ghost btn--small" type="button" data-action="undo">${icon("undo")} Deshacer</button>` : ""}
+              ${picks.length ? `<button class="btn btn--ghost btn--small" type="button" data-action="remove-pick">${icon("trash")} Quitar un pick</button>` : ""}
+            ` : ""}
+          </div>
+        </div>
+      </div>
+      <div class="ticket__stub">
+        <span class="ticket__stub-label">${pickLabel}</span>
+        <span class="ticket__stub-number">${pickNumber}</span>
+        <span class="ticket__stub-total">${turn?.kind === "penalty" ? `ronda ${turn.round}` : `de ${S.order.length}`}</span>
+        <span class="ticket__stub-rule"></span>
+        <span class="ticket__stub-round">${turn?.kind === "penalty" ? "Penalización" : `Ronda ${turn ? turn.round : 0} de ${config.rounds}`}</span>
+        <span class="ticket__stub-direction">${turn?.kind === "penalty" ? "Repesca" : `${direction} ${direction === "ida" ? "→" : "←"}`}</span>
+      </div>
+    </div>
+  `;
+}
+
+function renderToolbar() {
+  const config = settings();
+  const pickedIds = new Set(S.picks.map((pick) => pick.entryId));
+  const availableCount = S.entries.filter((entry) => !pickedIds.has(entry.id)).length;
+  const pickedCount = S.entries.length - availableCount;
+  const active = activeFilterCount();
+  const priceOptions = Object.entries(PRICE_FILTERS)
+    .map(([value, item]) => `<option value="${escapeHTML(value)}"${S.filters.price === value ? " selected" : ""}>${escapeHTML(item.label)}</option>`)
+    .join("");
+  const megaOptions = [
+    ["all", "Todas"],
+    ["only", "Solo Megas"],
+    ["exclude", "Sin Megas"],
+  ].map(([value, label]) => `<option value="${value}"${S.filters.mega === value ? " selected" : ""}>${escapeHTML(label)}</option>`).join("");
+  const sortOptions = Object.entries(LIST_SORTS)
+    .map(([value, label]) => `<option value="${escapeHTML(value)}"${(S.filters.sort || "default") === value ? " selected" : ""}>${escapeHTML(label)}</option>`)
+    .join("");
+
+  return `
+    <div class="toolbar">
+      <div class="toolbar__top">
+        <label class="search">
+          <span class="sr-only">Buscar Pokémon</span>
+          ${icon("search", "search__icon")}
+          <input id="search-input" type="search" placeholder="Buscar Pokémon, tipo o alias…" value="${escapeHTML(S.filters.query)}" autocomplete="off" spellcheck="false">
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+        <button class="filter-toggle" id="filter-toggle" type="button" data-action="toggle-filters" aria-expanded="${S.filterDeckOpen}" aria-controls="filter-deck">
+          ${icon("filter")} Filtros <span class="filter-toggle__count" id="filter-count">${active}</span>
+        </button>
+        <p class="toolbar__count" id="toolbar-count">${availableCount} disponibles · ${pickedCount} elegidos</p>
+      </div>
+      <div class="filter-deck" id="filter-deck" data-open="${S.filterDeckOpen}">
+        <div class="filter-row">
+          <div class="filter-group">
+            <span class="filter-group__label">Disponibilidad</span>
+            <div class="segmented" role="group" aria-label="Disponibilidad">
+              <button type="button" data-action="availability" data-value="available" aria-pressed="${S.filters.availability === "available"}">Disponibles</button>
+              <button type="button" data-action="availability" data-value="all" aria-pressed="${S.filters.availability === "all"}">Todos</button>
+              <button type="button" data-action="availability" data-value="picked" aria-pressed="${S.filters.availability === "picked"}">Elegidos</button>
+            </div>
+          </div>
+          <div class="filter-group filter-select">
+            <span class="filter-group__label">Mega</span>
+            <div class="select-wrap">
+              <select class="select" id="filter-mega" aria-label="Filtrar por Mega">${megaOptions}</select>
+              ${icon("chevron-down")}
+            </div>
+          </div>
+          <div class="filter-group filter-select">
+            <span class="filter-group__label">Precio</span>
+            <div class="select-wrap">
+              <select class="select" id="filter-price" aria-label="Filtrar por precio">${priceOptions}</select>
+              ${icon("chevron-down")}
+            </div>
+          </div>
+          <div class="filter-group filter-select">
+            <span class="filter-group__label">Orden</span>
+            <div class="select-wrap">
+              <select class="select" id="filter-sort" aria-label="Ordenar la lista">${sortOptions}</select>
+              ${icon("chevron-down")}
+            </div>
+          </div>
+          <button class="filter-fav" type="button" data-action="toggle-favorites" aria-pressed="${S.filters.favoritesOnly}">
+            ${icon("star")} Solo favoritos <span class="filter-fav__count" id="fav-count">${S.favorites.length}</span>
+          </button>
+        </div>
+        <div class="filter-row">
+          <div class="type-filter" id="type-filter" role="group" aria-labelledby="type-filter-label">
+            <span class="filter-group__label" id="type-filter-label">Tipos <span style="font-weight:400">(cualquiera de los seleccionados)</span></span>
+            <button class="type-chip type-chip--any" type="button" data-action="type-any" aria-pressed="${S.filters.types.length === 0}">Cualquiera</button>
+            ${S.catalog.types.map((type) => `
+              <button class="type-chip" type="button" data-action="type" data-type="${escapeHTML(type.id)}" style="${typeStyle(type.id)}" aria-pressed="${S.filters.types.includes(type.id)}">${escapeHTML(type.name)}</button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="filter-row filter-row--bottom">
+          <span class="form-hint">Los precios están congelados para esta liga.${S.league ? ` Presupuesto ${config.minSpend}–${config.budget}.` : ""}</span>
+          <button class="filter-clear" id="clear-filters" type="button" data-action="clear-filters"${hasActiveFilters() ? "" : " hidden"}>${icon("close")} Limpiar filtros</button>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderPool(withHeading = true) {
+  if (!S.entries.length) {
+    return '<div class="empty-state"><span class="empty-state__mark">' + icon("search") + "</span><h3>No hay datos de la lista</h3><p>Ejecuta <code>python tools/build_seed_sql.py</code> y aplica el seed.</p></div>";
+  }
+  const filtered = getFilteredEntries();
+  const { favorites, rest } = splitPool(filtered);
+  const isFavMode = S.filters.favoritesOnly;
+  let shownRest = [];
+  let remaining = 0;
+
+  if (!isFavMode) {
+    shownRest = rest.slice(0, S.limit);
+    remaining = rest.length - shownRest.length;
+  }
+
+  const shownTotal = favorites.length + shownRest.length;
+  const listSort = S.filters.sort || "default";
+  const sortNote = listSort === "default"
+    ? (S.filters.types.length >= 2 ? " · ordenado por coincidencia de tipos" : "")
+    : ` · ${LIST_SORTS[listSort]}`;
+  const heading = withHeading ? `
+    <div class="pool-head">
+      <h2 id="pool-title">Pokémon <span>${filtered.length} ${filtered.length === 1 ? "entrada" : "entradas"}</span></h2>
+      <p>${S.filters.availability === "available" ? "Solo lo que sigue libre" : S.filters.availability === "picked" ? "Lo que ya tiene equipo" : "La lista completa"}${sortNote} · marca con la estrella para fijar arriba.</p>
+    </div>
+  ` : "";
+
+  if (!filtered.length) {
+    const noFavorites = isFavMode && S.favorites.length === 0;
+    return `${heading}${noFavorites ? `
+      <div class="empty-state">
+        <span class="empty-state__mark">${icon("star")}</span>
+        <h3>Aún no tienes favoritos</h3>
+        <p>Marca con la estrella los Pokémon que quieras vigilar. Subirán arriba y podrás filtrarlos sin perder de vista el resto de la lista.</p>
+        <button class="btn btn--ghost" type="button" data-action="clear-filters">Ver todos los Pokémon</button>
+      </div>
+    ` : `
+      <div class="empty-state">
+        <span class="empty-state__mark">${icon("search")}</span>
+        <h3>No hay Pokémon con esos filtros</h3>
+        <p>${isFavMode ? "Ninguno de tus favoritos coincide con la búsqueda o los filtros activos." : "Prueba a quitar un tipo, ampliar el precio o buscar otro nombre."}</p>
+        <button class="btn btn--ghost" type="button" data-action="clear-filters">Limpiar filtros</button>
+      </div>
+    `}`;
+  }
+
+  if (S.filters.types.length >= 2) {
+    const shown = filtered.slice(0, S.limit);
+    const restCount = filtered.length - shown.length;
+    const rows = shown.map((entry) => renderEntryRow(entry)).join("");
+    const typeOrderActive = listSort === "default";
+    const note = typeOrderActive
+      ? '<p class="pool-note">Primero los que coinciden con más tipos. Los favoritos llevan estrella, pero se mezclan para respetar ese orden.</p>'
+      : `<p class="pool-note">Ordenado por ${LIST_SORTS[listSort]}. Los favoritos llevan estrella y se mezclan con el resto.</p>`;
+    const favoritesSummary = !isFavMode && S.favorites.length ? `
+      <div class="fav-summary">
+        <span>${icon("star")} ${S.favorites.length} ${S.favorites.length === 1 ? "favorito" : "favoritos"} en total</span>
+        ${favoriteTotalMarkup()}
+      </div>
+    ` : "";
+    const list = isFavMode ? `
+      <section class="fav-group" aria-labelledby="multi-fav-title">
+        <div class="fav-group__head">
+          <div class="fav-group__title-wrap">
+            <h2 class="fav-group__title" id="multi-fav-title">${icon("star")} Solo favoritos <span>${filtered.length}</span></h2>
+            <p class="fav-group__hint">${typeOrderActive ? "Ordenado por coincidencia de tipos." : `Ordenado por ${LIST_SORTS[listSort]}.`}</p>
+          </div>
+          <div class="fav-group__actions">
+            ${favoriteTotalMarkup()}
+            ${S.favorites.length ? '<button class="text-btn text-btn--danger" type="button" data-action="clear-favorites">Quitar todos</button>' : ""}
+          </div>
+        </div>
+        <div class="entry-list" style="border:0;border-radius:0;background:transparent">${rows}</div>
+      </section>
+    ` : `<div class="entry-list">${rows}</div>`;
+    return `${heading}${favoritesSummary}${note}${list}${restCount > 0 ? `
+      <button class="load-more" type="button" data-action="load-more">
+        ${icon("chevron-down")} Ver ${Math.min(60, restCount)} más · quedan ${restCount}
+      </button>
+    ` : ""}<p class="form-hint" style="margin-top:10px;text-align:right" id="pool-count-line">Mostrando ${shown.length} de ${filtered.length}</p>`;
+  }
+
+  const favoriteHint = S.favoriteSort === "manual"
+    ? "Arrastra el asa para ordenar."
+    : S.favoriteSort === "price"
+      ? "Ordenado por puntos, de más a menos."
+      : "Ordenado alfabéticamente.";
+  const favoritesSection = favorites.length ? `
+    <section class="fav-group" aria-labelledby="fav-title">
+      <div class="fav-group__head">
+        <div class="fav-group__title-wrap">
+          <h2 class="fav-group__title" id="fav-title">${icon("star")} ${isFavMode ? "Solo favoritos" : "Tus favoritos"} <span>${favorites.length}</span></h2>
+          <p class="fav-group__hint">${favoriteHint}</p>
+        </div>
+        <div class="fav-group__actions">
+          ${favoriteTotalMarkup()}
+          ${favoriteSortMarkup()}
+          ${S.favorites.length ? '<button class="text-btn text-btn--danger" type="button" data-action="clear-favorites">Quitar todos</button>' : ""}
+        </div>
+      </div>
+      <div class="entry-list" style="border:0;border-radius:0;background:transparent">
+        ${favorites.map((entry) => renderEntryRow(entry, { favoriteGroup: true })).join("")}
+      </div>
+    </section>
+  ` : "";
+
+  const restSection = shownRest.length ? `
+    <section aria-label="${isFavMode ? "Favoritos" : "Pokémon disponibles"}">
+      ${!isFavMode && favorites.length ? `<div class="pool-head" style="margin-top:0"><h2 style="font-size:16px">Resto de la lista <span>${rest.length}</span></h2></div>` : ""}
+      <div class="entry-list">
+        ${shownRest.map((entry) => renderEntryRow(entry)).join("")}
+      </div>
+      ${remaining > 0 ? `
+        <button class="load-more" type="button" data-action="load-more">
+          ${icon("chevron-down")} Ver ${Math.min(60, remaining)} más · quedan ${remaining}
+        </button>
+      ` : ""}
+    </section>
+  ` : "";
+
+  const countText = filtered.length ? `Mostrando ${shownTotal} de ${filtered.length}` : "Sin resultados";
+  return `${heading}${favoritesSection}${restSection}${filtered.length ? `<p class="form-hint" style="margin-top:10px;text-align:right" id="pool-count-line">${countText}</p>` : ""}`;
+}
+
+function renderEntryRow(entry, { favoriteGroup = false } = {}) {
+  const picked = getEntryPick(entry.id);
+  const buyer = picked ? getParticipant(picked.participantId) : null;
+  const isFavorite = S.favorites.includes(entry.id);
+  const canFavorite = !picked || isFavorite;
+  const canPick = canPickNow() && !picked;
+  const canReorder = favoriteGroup && S.favoriteSort === "manual" && S.filters.types.length < 2;
+  const favoriteLabel = isFavorite
+    ? `Quitar ${entry.name} de favoritos`
+    : picked
+      ? `${entry.name} ya está elegido; no se puede añadir a favoritos`
+      : `Añadir ${entry.name} a favoritos`;
+  const types = entry.types.map((typeId) => {
+    const type = S.typeById.get(typeId);
+    return `<span class="entry__type-dot" style="${typeStyle(typeId)}">${escapeHTML(type ? type.name : typeId)}</span>`;
+  }).join('<span class="entry__type-sep" aria-hidden="true">·</span>');
+
+  return `
+    <article class="entry${picked ? " is-picked" : ""}${favoriteGroup ? " is-favorite" : ""}" data-entry-id="${escapeHTML(entry.id)}">
+      ${entrySpriteButton(entry)}
+      <div class="entry__body">
+        <div class="entry__title">
+          <button class="entry__name" type="button" data-action="detail" data-id="${escapeHTML(entry.id)}">${escapeHTML(entry.name)}</button>
+          ${entry.isMega ? '<span class="badge badge--mega">Mega</span>' : ""}
+          ${entry.styleSets.length ? '<span class="badge badge--soft">4 estilos</span>' : ""}
+          ${entry.spriteApproximate ? '<span class="badge badge--warn">Sprite aprox.</span>' : ""}
+          ${picked ? `<span class="badge badge--picked">Elegido por ${escapeHTML(buyer ? buyer.name : "—")}</span>` : ""}
+        </div>
+        <div class="entry__types">
+          ${types}
+          ${entry.styleSets.length ? '<span class="entry__note">elige estilo</span>' : ""}
+        </div>
+      </div>
+      <div class="entry__price"><strong>${entry.price}</strong><span>pts</span></div>
+      <div class="entry__actions">
+        ${canReorder ? `<button class="drag-btn" type="button" data-fav-drag="${escapeHTML(entry.id)}" aria-label="Reordenar ${escapeHTML(entry.name)}. Arrastra o usa las flechas arriba y abajo." title="Arrastra para ordenar">${icon("grip")}</button>` : ""}
+        <button class="star-btn${isFavorite ? " is-fav" : ""}" type="button" id="star-${escapeHTML(entry.id)}" data-action="fav" data-id="${escapeHTML(entry.id)}" aria-label="${escapeHTML(favoriteLabel)}" aria-pressed="${isFavorite}"${canFavorite ? "" : " disabled"}>
+          ${icon("star")}
+        </button>
+        ${canPick ? `<button class="pick-btn" type="button" data-action="pick" data-id="${escapeHTML(entry.id)}">${icon("plus")} ${S.isAdmin ? "Elegir" : "Elegir"}</button>` : ""}
+      </div>
+    </article>
+  `;
+}
+
+function renderRail() {
+  const turn = getCurrentTurn();
+  const config = settings();
+  const round = turn?.kind === "normal"
+    ? turn.round
+    : turn?.kind === "penalty"
+      ? config.rounds
+      : (S.league.status === "final" ? config.rounds : 1);
+  const direction = round % 2 === 0 ? "vuelta" : "ida";
+  const slots = S.order.filter((slot) => slot.round === round);
+  const pickByNumber = getPickByNumber();
+  const recent = [...S.picks].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5);
+  const penaltyPending = S.queue.filter((row) => !row.consumedPickId);
+  const adminCard = S.isAdmin && S.league.status === "draft" ? `
+    <section class="rail-card rail-card--admin">
+      <div class="rail-card__head"><h2>Modo admin</h2><span>Media el draft</span></div>
+      <div class="rail-admin">
+        <div class="rail-admin__line"><span>Turno</span><strong>${turn ? escapeHTML(getParticipant(turn.participantId).name) : "—"}</strong></div>
+        <button class="btn btn--primary btn--small" type="button" data-action="focus-pool">${icon("plus")} Elegir en la lista</button>
+        <button class="btn btn--ghost btn--small" type="button" data-action="toggle-pause">${icon(S.league.paused ? "play" : "pause")} ${S.league.paused ? "Reanudar" : "Pausar"}</button>
+        <button class="btn btn--ghost btn--small" type="button" data-action="remove-pick">${icon("trash")} Quitar un pick</button>
+      </div>
+    </section>
+  ` : "";
+
+  const queueCard = S.league.phase === "penalty" && S.queue.length ? `
+    <section class="rail-card">
+      <div class="rail-card__head"><h2>Penalización</h2><span>${penaltyPending.length} ${penaltyPending.length === 1 ? "pendiente" : "pendientes"}</span></div>
+      <ol class="order-list">
+        ${S.queue.map((row) => {
+          const participant = getParticipant(row.participantId);
+          const isCurrent = !row.consumedPickId && penaltyPending[0]?.id === row.id;
+          return `
+            <li class="order-item${isCurrent ? " is-current" : ""}${row.consumedPickId ? " is-done" : ""}">
+              <span class="order-item__avatar" style="--team:${escapeHTML(participant.color)}">${escapeHTML(participantInitial(participant.name))}</span>
+              <span class="order-item__main">
+                <span class="order-item__name">${escapeHTML(participant.name)}${isOwnParticipant(participant.id) ? " · tú" : ""}</span>
+                <span class="order-item__meta">Ronda de repesca ${row.penaltyRound}</span>
+              </span>
+              <span class="order-item__side">${row.consumedPickId ? "✓" : isCurrent ? "En el reloj" : `#${row.slot}`}</span>
+            </li>
+          `;
+        }).join("")}
+      </ol>
+    </section>
+  ` : "";
+
+  return `
+    <section class="rail-card">
+      <div class="rail-card__head"><h2>Orden · Ronda ${round}</h2><span>${direction} ${direction === "ida" ? "→" : "←"}</span></div>
+      <ol class="order-list">
+        ${slots.length ? slots.map((slot) => {
+          const participant = getParticipant(slot.participantId);
+          const isCurrent = Boolean(turn && turn.kind === "normal" && turn.pickNumber === slot.pickNumber);
+          const pick = pickByNumber.get(slot.pickNumber);
+          const pickEntry = pick ? getLeagueEntry(pick.leagueEntryId) : null;
+          const slotTeam = getTeam(slot.participantId);
+          return `
+            <li class="order-item${isCurrent ? " is-current" : ""}${pick ? " is-done" : ""}">
+              <span class="order-item__avatar" style="--team:${escapeHTML(participant.color)}">${escapeHTML(participantInitial(participant.name))}</span>
+              <span class="order-item__main">
+                <span class="order-item__name">${escapeHTML(participant.name)}${isOwnParticipant(participant.id) ? " · tú" : ""}</span>
+                <span class="order-item__meta">${pickEntry ? escapeHTML(pickEntry.name) : `${slotTeam.count} de ${config.rounds} · ${slotTeam.spent} pts`}</span>
+              </span>
+              <span class="order-item__side">${isCurrent ? "En el reloj" : pick ? "✓" : `#${slot.pickNumber}`}</span>
+            </li>
+          `;
+        }).join("") : '<li class="rail-empty">El orden se sortea al abrir el draft.</li>'}
+      </ol>
+      <a class="rail-card__link" href="#/teams">Ver los equipos ${icon("arrow-right")}</a>
+    </section>
+    ${queueCard}
+    <section class="rail-card">
+      <div class="rail-card__head"><h2>Últimos picks</h2><span>${draftPicks().length} en total</span></div>
+      ${recent.length ? `
+        <div class="recent-list">
+          ${recent.map((pick) => {
+            const entry = getLeagueEntry(pick.leagueEntryId);
+            if (!entry) return "";
+            const participant = getParticipant(pick.participantId);
+            const label = pick.kind === "penalty" ? "repesca" : pick.kind === "edit" ? "edición" : `pick ${pick.pickNumber}`;
+            return `
+              <div class="recent-item">
+                ${recentSprite(entry)}
+                <div class="recent-item__main">
+                  <span class="recent-item__name">${escapeHTML(entry.name)}</span>
+                  <span class="recent-item__meta">${escapeHTML(participant.name)} · ${label}</span>
+                </div>
+                <span class="recent-item__price">${pick.price} pts</span>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      ` : '<p class="rail-empty">Todavía no hay picks. El primero abre la mesa.</p>'}
+    </section>
+    <section class="rail-card">
+      <div class="rail-card__head"><h2>La mesa</h2><span>Formato</span></div>
+      <div class="rail-empty" style="display:grid;gap:8px">
+        <p><strong>${config.rounds} picks</strong> por equipo. ${config.minSpend}–${config.budget} pts al cerrar.</p>
+        <p><strong>Una Mega</strong> por combate; puedes tener varias en el equipo.</p>
+        <p><strong>Exclusividad:</strong> cada entrada pertenece a un solo equipo.</p>
+      </div>
+      <a class="rail-card__link" href="#/rules">Leer el formato completo ${icon("arrow-right")}</a>
+    </section>
+    ${adminCard}
+  `;
+}
+
+/* --------------------------------------------------------------------------
+   Equipos
+   -------------------------------------------------------------------------- */
+
+function renderTeamsPage() {
+  if (!S.league) {
+    return `
+      <section class="page-hero band">
+        <div class="band__inner page-hero__grid">
+          <div><p class="eyebrow"><span class="dot"></span>Equipos</p><h1>Todavía no hay liga.</h1><p class="page-hero__copy">Cuando el admin cree la liga y se abra el draft, los equipos aparecerán aquí.</p></div>
+        </div>
+      </section>
+    `;
+  }
+
+  if (S.league.status === "registration") {
+    return `
+      <section class="page-hero band">
+        <div class="band__inner page-hero__grid">
+          <div>
+            <p class="eyebrow"><span class="dot"></span>Equipos</p>
+            <h1>Todavía no hay equipos.</h1>
+            <p class="page-hero__copy">La liga sigue en inscripción. Cuando el admin abra el draft, cada participante empezará a llenar su tablero.</p>
+          </div>
+          <div class="page-hero__stats">
+            <div class="hero-stat"><strong>${S.participants.length}</strong><span>participantes</span></div>
+            <div class="hero-stat"><strong>${S.entries.length}</strong><span>Pokémon</span></div>
+          </div>
+        </div>
+      </section>
+      <div class="teams-page">
+        <div class="empty-state">
+          <span class="empty-state__mark">${icon("users")}</span>
+          <h3>El draft aún no ha empezado</h3>
+          <p>Vuelve a la lista para explorar precios y tipos, o consulta el formato. Los equipos aparecerán aquí en cuanto se registre el primer pick.</p>
+          <a class="btn btn--green" href="#/draft">Ir a la lista ${icon("arrow-right")}</a>
+        </div>
+      </div>
+    `;
+  }
+
+  const teams = getTeams();
+  const config = settings();
+  const total = teams.reduce((sum, team) => sum + team.spent, 0);
+  const valid = teams.filter(teamIsValid).length;
+  const final = S.league.status === "final" || S.league.status === "archived";
+  const archived = S.league.status === "archived";
+
+  return `
+    <section class="page-hero band">
+      <div class="band__inner page-hero__grid">
+        <div>
+          <p class="eyebrow"><span class="dot"></span>${final ? "Draft completado" : "Equipos en construcción"}</p>
+          <h1>${final ? "Los equipos de la liga." : "El tablero, equipo a equipo."}</h1>
+          <p class="page-hero__copy">${final ? `Cada equipo tiene ${config.rounds} Pokémon. Revisa totales, tipos y Megas; los avisos no bloquean la edición del admin.` : "Cada tarjeta sigue el rastro de su equipo: gasto, picks y huecos. La lista se actualiza sola."}</p>
+        </div>
+        <div class="page-hero__stats">
+          <div class="hero-stat"><strong>${teams.length}</strong><span>equipos</span></div>
+          <div class="hero-stat"><strong>${draftPicks().length}</strong><span>picks</span></div>
+          <div class="hero-stat"><strong>${total}</strong><span>pts gastados</span></div>
+          ${final ? `<div class="hero-stat"><strong>${valid}</strong><span>válidos</span></div>` : ""}
+        </div>
+      </div>
+    </section>
+    <div class="teams-page">
+      ${archived ? `
+        <div class="teams-note" style="border-left-color:var(--green)">
+          <span>${icon("archive")} <strong>Liga archivada.</strong> Los equipos se conservan en modo lectura.</span>
+          ${S.isAdmin ? `<button class="btn btn--small btn--green" type="button" data-action="new-league">Crear nueva liga ${icon("arrow-right")}</button>` : ""}
+        </div>
+      ` : ""}
+      <div class="teams-note">
+        <span>${icon("info")} <strong>Varias Megas por equipo están permitidas.</strong> Solo una puede entrar en combate.</span>
+        <span>Los avisos de presupuesto o roster no bloquean una edición del admin.</span>
+      </div>
+      <div class="team-grid">
+        ${teams.map((team) => renderTeamCard(team, { final })).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderTeamCard(team, { final }) {
+  const config = settings();
+  const complete = team.count === config.rounds;
+  const budgetOk = team.spent >= config.minSpend && team.spent <= config.budget;
+  const valid = complete && budgetOk;
+  const stateBadge = final
+    ? (valid ? '<span class="badge badge--ok">Válido</span>' : '<span class="badge badge--warn">Revisar</span>')
+    : `<span class="badge badge--neutral">${complete ? "Completo" : `Faltan ${Math.max(config.rounds - team.count, 0)}`}</span>`;
+  const meter = Math.min((team.spent / config.budget) * 100, 100);
+  const over = team.spent > config.budget;
+  const meterClass = over ? " is-over" : team.spent < config.minSpend ? " is-low" : "";
+  const rows = team.picks.map((pick) => `
+    <li class="roster__row" aria-label="${escapeHTML(pick.entry.name)}, ${escapeHTML(typeNames(pick.entry))}, ${pick.price} puntos">
+      <span class="roster__sprite">${pick.entry.sprite ? `<img src="${escapeHTML(pick.entry.sprite)}" alt="" width="27" height="27" loading="lazy" decoding="async">` : entrySprite(pick.entry, { className: "roster-sprite", decorative: true })}</span>
+      <span class="roster__main">
+        <span class="roster__name">${escapeHTML(pick.entry.name)}</span>
+        ${pick.entry.isMega ? '<span class="badge badge--mega" style="font-size:8px;min-height:15px;padding:1px 4px">Mega</span>' : ""}
+        ${pick.kind === "penalty" ? '<span class="badge badge--warn" style="font-size:8px;min-height:15px;padding:1px 4px">Repesca</span>' : ""}
+        <span class="roster__types">${typeDots(pick.entry)}</span>
+      </span>
+      <span class="roster__price">${pick.price} pts</span>
+    </li>
+  `).join("");
+  const emptyRows = Array.from({ length: Math.max(config.rounds - team.count, 0) }).map(() => `
+    <li class="roster__row is-empty">
+      <span class="roster__sprite">+</span>
+      <span class="roster__main"><span class="roster__empty-label">Pendiente</span></span>
+      <span class="roster__price">—</span>
+    </li>
+  `).join("");
+
+  return `
+    <article class="team-card${isOwnParticipant(team.participant.id) ? " is-own" : ""}" style="--team:${escapeHTML(team.participant.color)}" data-team-id="${escapeHTML(team.participant.id)}">
+      <header class="team-card__head">
+        <span class="team-card__avatar">${escapeHTML(participantInitial(team.participant.name))}</span>
+        <div class="team-card__identity">
+          <h2 class="team-card__name">${escapeHTML(team.participant.name)}${isOwnParticipant(team.participant.id) ? " · tú" : ""}</h2>
+          <p class="team-card__count">${team.count} de ${config.rounds} Pokémon · ${team.megaCount} ${team.megaCount === 1 ? "Mega" : "Megas"}${team.participant.penaltyPicks ? ` · ${team.participant.penaltyPicks} penalización(es)` : ""}</p>
+        </div>
+        <span class="team-card__state">${stateBadge}</span>
+      </header>
+      <div class="team-card__budget">
+        <div class="team-card__budget-line">
+          <span>${team.spent} pts gastados</span>
+          <strong style="${over ? "color:var(--red-dark)" : ""}">${over ? `Excedido por ${team.spent - config.budget}` : `${team.remaining} restantes`}</strong>
+        </div>
+        <div class="budget-meter" aria-hidden="true">
+          <span class="budget-meter__fill${meterClass}" style="width:${meter}%"></span>
+          <span class="budget-meter__tick" title="Mínimo ${config.minSpend}"></span>
+        </div>
+        <div class="budget-scale"><span>0</span><span>${config.minSpend} mínimo</span><span>${config.budget}</span></div>
+      </div>
+      <ol class="roster" aria-label="Roster de ${escapeHTML(team.participant.name)}">
+        ${rows}${emptyRows}
+      </ol>
+      <footer class="team-card__foot">
+        <span>${team.picks.length ? `Último: ${escapeHTML(team.picks[team.picks.length - 1].entry.name)}` : "Sin picks todavía"}</span>
+        <span style="display:flex;gap:6px;align-items:center">
+          <button class="text-btn" type="button" data-action="view-team" data-id="${escapeHTML(team.participant.id)}">Ver ficha ${icon("chevron-right")}</button>
+          ${S.isAdmin && S.league.status === "final" ? `<button class="text-btn" type="button" data-action="edit-team" data-id="${escapeHTML(team.participant.id)}">${icon("edit")} Editar</button>` : ""}
+        </span>
+      </footer>
+    </article>
+  `;
+}
+
+/* --------------------------------------------------------------------------
+   Formato y archivo
+   -------------------------------------------------------------------------- */
+
+function renderRulesPage() {
+  const meta = S.catalog.meta;
+  const config = settings();
+  return `
+    <section class="page-hero band">
+      <div class="band__inner page-hero__grid">
+        <div>
+          <p class="eyebrow"><span class="dot"></span>Formato y reglas</p>
+          <h1>National Dex Doubles, sin simulador.</h1>
+          <p class="page-hero__copy">Esta web organiza el draft y deja los equipos listos. Los combates se juegan fuera: aquí no hay daño, cálculo de coberturas ni recomendaciones de picks.</p>
+        </div>
+        <div class="page-hero__stats">
+          <div class="hero-stat"><strong>${meta.entryCount}</strong><span>entradas</span></div>
+          <div class="hero-stat"><strong>${meta.megaCount}</strong><span>Megas</span></div>
+          <div class="hero-stat"><strong>${config.rounds}</strong><span>picks por equipo</span></div>
+        </div>
+      </div>
+    </section>
+    <div class="rules-page">
+      <div class="rules-intro">
+        <h2>Un draft de ${config.rounds} rondas, ida y vuelta.</h2>
+        <div>
+          <p>Cada participante se apunta con un nombre único y recibe un orden sorteado una sola vez. La primera ronda va del primer participante al último; la segunda, al revés; y así hasta la última. Cada Pokémon solo puede pertenecer a un equipo.</p>
+          <p>Cuando llega su turno, el participante elige desde su navegador con su secreto de participante. El servidor valida el turno, la disponibilidad, la exclusividad y el presupuesto. El admin media, puede pausar, elegir por el turno actual si alguien no está, deshacer el último pick o quitar un pick concreto.</p>
+        </div>
+      </div>
+
+      <div class="steps">
+        <article class="step"><span class="step__num">01</span><h3>Te apuntas</h3><p>Con un nombre único y el enlace de invitación. Sin cuenta ni contraseña: tu navegador guarda un secreto.</p></article>
+        <article class="step"><span class="step__num">02</span><h3>Se sortea el orden</h3><p>Una vez, al abrir el draft. El orden avanza en serpiente y los nombres quedan bloqueados.</p></article>
+        <article class="step"><span class="step__num">03</span><h3>Diez picks</h3><p>La lista es exclusiva. Cada elección descuenta puntos y deja menos Pokémon libres.</p></article>
+        <article class="step"><span class="step__num">04</span><h3>Se cierran los equipos</h3><p>El admin revisa totales, avisa de desajustes y archiva la liga cuando toca.</p></article>
+      </div>
+
+      <div class="rules-grid">
+        <article class="rule">
+          <h2>Presupuesto</h2>
+          <p>Cada equipo debe cerrar entre ${config.minSpend} y ${config.budget} puntos. El servidor bloquea un pick si, con los precios que quedan, el equipo ya no podría terminar dentro del rango. No hay botón de forzar: si un pick impide cerrar, el admin puede quitar un pick concreto para liberar puntos.</p>
+        </article>
+        <article class="rule">
+          <h2>Exclusividad</h2>
+          <p>Una entrada solo puede estar en un equipo. Las Megas y las formas son entradas separadas, con su precio y su sprite. Charizard y Charizard-Mega-X pueden coexistir, incluso en equipos distintos.</p>
+        </article>
+        <article class="rule">
+          <h2>Deshacer y quitar</h2>
+          <p><strong>Deshacer el último pick</strong> vuelve atrás el turno, devuelve el Pokémon a la lista y no penaliza. <strong>Quitar un pick concreto</strong> libera ese Pokémon y obliga al equipo afectado a reponerlo al final, en la fase de penalización, en orden serpiente. El resto del draft no cambia.</p>
+        </article>
+        <article class="rule">
+          <h2>Tu acceso</h2>
+          <p>Este navegador guarda un secreto personal para elegir en tu turno. Si lo pierdes o cambias de dispositivo, pide al admin que lo regenere: te dará el secreto nuevo o el enlace de recuperación. El secreto anterior deja de valer en cuanto se genera el nuevo.</p>
+        </article>
+        <article class="rule">
+          <h2>Pausa y correcciones</h2>
+          <p>El admin puede pausar el draft: los participantes dejan de poder elegir, pero el admin sigue pudiendo corregir y elegir por el turno actual. Deshacer o quitar un pick pausa el draft automáticamente; el admin lo reanuda cuando termina.</p>
+        </article>
+        <article class="rule">
+          <h2>Megas</h2>
+          <p>Puedes tener varias Megas en el roster. En combate, solo una puede megaevolucionar. Es una regla de la liga, no una restricción del draft.</p>
+        </article>
+        <article class="rule">
+          <h2>Oricorio</h2>
+          <p>Una sola entrada con cuatro estilos: Baile, Pom-Pom, Pa'u y Sensu. El filtro de tipos la encuentra por cualquiera de sus cinco tipos; el estilo se elige en combate.</p>
+        </article>
+        <article class="rule">
+          <h2>La lista congelada</h2>
+          <p>Los precios, tipos y sprites se copian al crear la liga. No cambian a mitad del draft, ni siquiera si se actualiza la lista maestra entre temporadas.</p>
+        </article>
+        <article class="rule">
+          <h2>Edición del admin</h2>
+          <p>Después del draft, el admin puede corregir un equipo. La exclusividad es obligatoria; los avisos de presupuesto o de número de Pokémon no bloquean el cambio, pero quedan registrados. Archivar una liga con equipos inválidos pide una confirmación extra.</p>
+        </article>
+        <article class="rule">
+          <h2>Reinicios</h2>
+          <p><strong>Reiniciar draft</strong> conserva participantes y secretos, borra todos los picks y sortea un orden nuevo. <strong>Reiniciar torneo</strong> archiva la liga y abre una inscripción nueva con enlace nuevo. Ambos piden escribir REINICIAR y no se pueden deshacer.</p>
+        </article>
+        <article class="rule">
+          <h2>Lo que no hace esta web</h2>
+          <ul>
+            <li>No simula combates ni calcula daño.</li>
+            <li>No analiza coberturas ni roles.</li>
+            <li>No recomienda picks ni construye equipos.</li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="rules-callout">
+        ${icon("info")}
+        <p><strong>Proyecto fan sin ánimo de lucro.</strong> Pokémon y los nombres de sus personajes son marcas de Nintendo, Creatures Inc. y GAME FREAK inc. Sprites de Pokémon Showdown; las formas custom sin arte oficial están marcadas como aproximadas en la ficha.</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderArchiveListPage() {
+  if (!S.archivedList) {
+    return '<div class="loading-state" role="status"><span class="loading-state__mark"></span><p>Cargando el archivo…</p></div>';
+  }
+  return `
+    <section class="page-hero band">
+      <div class="band__inner page-hero__grid">
+        <div>
+          <p class="eyebrow"><span class="dot"></span>Archivo</p>
+          <h1>Ligas anteriores.</h1>
+          <p class="page-hero__copy">Cada liga archivada se conserva en modo lectura: equipos, picks e historial. No se puede restaurar; para volver a jugar, el admin crea una liga nueva.</p>
+        </div>
+        <div class="page-hero__stats">
+          <div class="hero-stat"><strong>${S.archivedList.length}</strong><span>ligas</span></div>
+        </div>
+      </div>
+    </section>
+    <div class="archive-page">
+      ${S.archivedList.length ? `
+        <div class="archive-grid">
+          ${S.archivedList.map((league) => `
+            <a class="archive-card" href="#/archive/${escapeHTML(league.id)}">
+              <span class="archive-card__eyebrow">${escapeHTML(league.season || "Sin temporada")}</span>
+              <strong class="archive-card__name">${escapeHTML(league.name)}</strong>
+              <span class="archive-card__meta">Archivada ${formatDate(league.archivedAt)} · ${league.rounds} rondas · ${league.budget} pts</span>
+              <span class="archive-card__link">Ver equipos ${icon("arrow-right")}</span>
+            </a>
+          `).join("")}
+        </div>
+      ` : `
+        <div class="empty-state">
+          <span class="empty-state__mark">${icon("archive")}</span>
+          <h3>Todavía no hay ligas archivadas</h3>
+          <p>Cuando el admin cierre una liga, aparecerá aquí con sus equipos y su historial.</p>
+          <a class="btn btn--ghost" href="#/draft">Volver al draft</a>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function renderArchivedLeaguePage() {
+  if (!S.league) {
+    return '<div class="loading-state" role="status"><span class="loading-state__mark"></span><p>Cargando la liga archivada…</p></div>';
+  }
+  const config = settings();
+  const teams = getTeams();
+  const total = teams.reduce((sum, team) => sum + team.spent, 0);
+  const valid = teams.filter(teamIsValid).length;
+  return `
+    <section class="page-hero band">
+      <div class="band__inner page-hero__grid">
+        <div>
+          <p class="eyebrow"><span class="dot"></span>Archivo · ${escapeHTML(S.league.season || "Sin temporada")}</p>
+          <h1>${escapeHTML(S.league.name)}</h1>
+          <p class="page-hero__copy">Liga archivada y conservada en modo lectura. Los equipos, picks e historial no se pueden modificar ni restaurar.</p>
+          <div class="hero-actions">
+            <a class="btn btn--ghost" href="#/archive">${icon("arrow-left")} Volver al archivo</a>
+            ${S.isAdmin ? `<button class="btn btn--green" type="button" data-action="new-league">Crear liga nueva ${icon("arrow-right")}</button>` : ""}
+          </div>
+        </div>
+        <div class="page-hero__stats">
+          <div class="hero-stat"><strong>${teams.length}</strong><span>equipos</span></div>
+          <div class="hero-stat"><strong>${draftPicks().length}</strong><span>picks</span></div>
+          <div class="hero-stat"><strong>${total}</strong><span>pts</span></div>
+          <div class="hero-stat"><strong>${valid}</strong><span>válidos</span></div>
+        </div>
+      </div>
+    </section>
+    <div class="teams-page">
+      <div class="teams-note" style="border-left-color:var(--green)">
+        <span>${icon("archive")} <strong>Archivada.</strong> El historial completo se conserva en la base de datos; aquí se muestran los últimos movimientos del panel.</span>
+        <span>${escapeHTML(config.rounds)} picks · ${escapeHTML(config.minSpend)}–${escapeHTML(config.budget)} pts</span>
+      </div>
+      <div class="team-grid">${teams.map((team) => renderTeamCard(team, { final: true })).join("")}</div>
+      ${S.history.length ? `
+        <section class="archive-history">
+          <h2>Últimos movimientos</h2>
+          ${renderHistory()}
+        </section>
+      ` : ""}
+    </div>
+  `;
+}
+
+/* --------------------------------------------------------------------------
+   Admin y login
+   -------------------------------------------------------------------------- */
+
+function renderLoginPage() {
+  const signedIn = Boolean(S.session);
+  return `
+    <div class="login-layout">
+      <section class="login-panel">
+        <div class="login-panel__top">
+          <p class="eyebrow"><span class="dot"></span>Acceso reservado</p>
+          <h1>Sala de control.</h1>
+          <p class="login-panel__copy">El admin crea la liga, comparte el enlace, abre el draft, media los turnos, corrige y archiva. Los participantes no necesitan cuenta: solo un nombre y su secreto.</p>
+        </div>
+        <div class="login-panel__list">
+          <p class="login-panel__item">${icon("shield")} Solo el admin puede modificar el estado de la liga.</p>
+          <p class="login-panel__item">${icon("users")} Los nombres y el orden se bloquean al abrir el draft.</p>
+          <p class="login-panel__item">${icon("archive")} Una liga activa a la vez; el resto queda archivado.</p>
+        </div>
+      </section>
+      <section class="login-form-side">
+        <div class="login-box">
+          <p class="eyebrow login-box__eyebrow"><span class="dot"></span>Admin</p>
+          <h2>Entrar</h2>
+          <p class="login-box__intro">Usa la cuenta de Supabase Auth con la que se creó el administrador. No hay registro público desde esta pantalla.</p>
+          ${signedIn && !S.isAdmin ? `
+            <div class="login-warning">
+              ${icon("alert")}
+              <p>Has iniciado sesión como <strong>${escapeHTML(S.session.user.email || "una cuenta")}</strong>, pero esa cuenta no está en la tabla <code>admins</code>.</p>
+            </div>
+            <button class="btn btn--ghost btn--full" type="button" data-action="logout">Cerrar sesión</button>
+          ` : `
+            <form class="login-form" id="login-form" novalidate>
+              <div class="field">
+                <label class="field__label" for="login-user">Usuario o email</label>
+                <input class="input" id="login-user" name="user" type="text" autocomplete="username" placeholder="admin o admin@example.com" required>
+              </div>
+              <div class="field">
+                <label class="field__label" for="login-password">Contraseña</label>
+                <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" required>
+              </div>
+              <p class="form-error" data-login-error hidden></p>
+              <button class="btn btn--primary btn--full" type="submit">Entrar ${icon("arrow-right")}</button>
+            </form>
+            <p class="login-hint">Las credenciales las gestiona Supabase Auth. La contraseña no viaja al JavaScript de la app.</p>
+          `}
+          <a class="login-back" href="#/draft">${icon("arrow-left")} Volver al draft</a>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderRecoverPage() {
+  const identityParticipant = S.identity && S.league && S.identity.leagueId === S.league.id
+    ? S.participants.find((participant) => participant.id === S.identity.participantId)
+    : null;
+  const identityName = identityParticipant?.name || S.identity?.name || "tu identidad anterior";
+
+  return `
+    <div class="login-layout">
+      <section class="login-panel">
+        <div class="login-panel__top">
+          <p class="eyebrow"><span class="dot"></span>Acceso de participante</p>
+          <h1>Vuelve a tu sitio.</h1>
+          <p class="login-panel__copy">No hay cuentas ni contraseñas: este navegador guarda tu secreto de participante. Si lo perdiste o cambiaste de dispositivo, pide al admin que genere uno nuevo y restáuralo aquí.</p>
+        </div>
+        <div class="login-panel__list">
+          <p class="login-panel__item">${icon("key")} El secreto es personal: no lo compartas ni lo publiques.</p>
+          <p class="login-panel__item">${icon("lock")} Solo sirve para elegir en tu turno; no da acceso al panel de admin.</p>
+          <p class="login-panel__item">${icon("users")} Restaurar otro acceso reemplaza la identidad que guarda este navegador.</p>
+        </div>
+      </section>
+      <section class="login-form-side">
+        <div class="login-box">
+          <p class="eyebrow login-box__eyebrow"><span class="dot"></span>Participante</p>
+          <h2>Restaurar acceso</h2>
+          <p class="login-box__intro">Pega el secreto que te dio el admin. Al confirmar, este navegador guardará esa identidad para el resto del draft.</p>
+          ${S.identity ? `
+            <div class="login-warning">
+              ${icon("alert")}
+              <p>Este navegador ya guarda una identidad como <strong>${escapeHTML(identityName)}</strong>. Si restauras otro secreto, la reemplazarás.</p>
+            </div>
+          ` : ""}
+          <form class="login-form" id="recover-form" novalidate>
+            <div class="field">
+              <label class="field__label" for="recover-secret">Secreto</label>
+              <input class="input" id="recover-secret" name="secret" type="text" autocomplete="off" spellcheck="false" placeholder="Pega el secreto que te dio el admin" value="${escapeHTML(S.recoverSecret)}">
+            </div>
+            <p class="form-error" data-recover-error hidden></p>
+            <button class="btn btn--primary btn--full" type="submit">Restaurar acceso ${icon("arrow-right")}</button>
+          </form>
+          <a class="login-back" href="#/draft">${icon("arrow-left")} Volver al draft</a>
+        </div>
+      </section>
+    </div>
+  `;
+}
+
+function renderAdminPage() {
+  if (!S.league) {
+    return `
+      <section class="admin-hero band">
+        <div class="band__inner admin-hero__grid">
+          <div>
+            <p class="eyebrow"><span class="dot"></span>Sala de control</p>
+            <h1>Sin liga activa</h1>
+            <div class="admin-hero__meta"><span>${icon("check")} Admin verificado</span><span>${icon("archive")} ${S.archivedList?.length || "—"} ligas archivadas</span></div>
+          </div>
+          <div class="admin-hero__actions">
+            <button class="btn btn--primary btn--small" type="button" data-action="new-league">Crear liga ${icon("arrow-right")}</button>
+            <a class="btn btn--ghost btn--small" href="#/archive">Ver archivo</a>
+            <button class="btn btn--ghost btn--small" type="button" data-action="logout">Cerrar sesión</button>
+          </div>
+        </div>
+      </section>
+      <div class="admin-layout">
+        <section class="admin-card admin-card--wide">
+          <div class="admin-card__head"><h2>Empezar</h2><span>Una liga a la vez</span></div>
+          <p class="danger-copy">Crea la liga y comparte el enlace de invitación. Al crearla se copia la lista maestra y se congelan sus precios para toda la temporada.</p>
+          <div class="admin-actions">
+            <button class="btn btn--green btn--small" type="button" data-action="new-league">Crear liga ${icon("arrow-right")}</button>
+            <a class="btn btn--ghost btn--small" href="#/draft">Ver la lista</a>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  const config = settings();
+  const teams = getTeams();
+  const total = teams.reduce((sum, team) => sum + team.spent, 0);
+  const validCount = teams.filter(teamIsValid).length;
+  const turn = getCurrentTurn();
+  const turnTeam = turn ? getTeam(turn.participantId) : null;
+  const draft = draftPicks();
+  const lastPick = [...draft].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0] || null;
+  const lastEntry = lastPick ? getLeagueEntry(lastPick.leagueEntryId) : null;
+  const lastParticipant = lastPick ? getParticipant(lastPick.participantId) : null;
+  const final = S.league.status === "final";
+  const draftStatus = S.league.status === "draft";
+  const expectedPicks = S.participants.length * config.rounds;
+
+  return `
+    <section class="admin-hero band">
+      <div class="band__inner admin-hero__grid">
+        <div>
+          <p class="eyebrow"><span class="dot"></span>Sala de control</p>
+          <h1>${escapeHTML(S.league.name)}</h1>
+          <div class="admin-hero__meta">
+            <span>${icon("check")} ${STATUS_LABEL[S.league.status]}</span>
+            <span>${icon("users")} ${S.participants.length} participantes</span>
+            <span>${icon("star")} ${draft.length} de ${expectedPicks || "—"} picks</span>
+            <span>${S.league.paused && draftStatus ? "Pausado" : S.online ? "Sincronizado" : "Sin tiempo real"}</span>
+          </div>
+        </div>
+        <div class="admin-hero__actions">
+          <a class="btn btn--primary btn--small" href="#/draft">Ver draft ${icon("arrow-right")}</a>
+          <a class="btn btn--ghost btn--small" href="#/teams">Ver equipos</a>
+          <button class="btn btn--ghost btn--small" type="button" data-action="logout">Cerrar sesión</button>
+        </div>
+      </div>
+    </section>
+    <div class="admin-layout">
+      <section class="admin-card">
+        <div class="admin-card__head"><h2>Ahora mismo</h2><span>${STATUS_LABEL[S.league.status]}</span></div>
+        ${S.league.status === "registration" ? `
+          <div class="admin-now">
+            <div>
+              <p class="admin-now__eyebrow">Inscripción abierta</p>
+              <p class="admin-now__name" style="font-size:clamp(1.8rem,3vw,2.6rem)">${S.participants.length} <span style="font-size:1rem;color:var(--ink-soft)">de ${config.maxParticipants} plazas</span></p>
+              <p class="admin-now__meta"><span>Mínimo 8</span><span>La inscripción se cierra al abrir el draft</span></p>
+            </div>
+            <div class="admin-now__pick"><span>Plazas</span><strong>${S.participants.length}</strong><small>de ${config.maxParticipants}</small></div>
+          </div>
+          <div class="admin-actions">
+            <button class="btn btn--green btn--small" type="button" data-action="start-draft"${S.participants.length < 8 ? " disabled" : ""}>Abrir el draft ${icon("arrow-right")}</button>
+            <span class="form-hint" style="align-self:center">${S.participants.length < 8 ? `Faltan ${8 - S.participants.length} participantes para poder abrir.` : "Se sorteará el orden y se cerrará la inscripción."}</span>
+          </div>
+        ` : draftStatus ? `
+          <div class="admin-now">
+            <div>
+              <p class="admin-now__eyebrow">${S.league.paused ? "Draft pausado" : S.league.phase === "penalty" ? "Fase de penalización" : "En el reloj"}</p>
+              <p class="admin-now__name">${escapeHTML(turnTeam ? turnTeam.participant.name : "—")}</p>
+              <p class="admin-now__meta">
+                <span>${turn?.kind === "penalty" ? `Repesca ronda ${turn.round}` : `Pick ${turn?.pickNumber || "—"} de ${S.order.length}`}</span>
+                <span>${turn ? `Ronda ${turn.round} de ${config.rounds}` : ""}</span>
+                <span>${turnTeam ? `${turnTeam.count} de ${config.rounds} Pokémon` : ""}</span>
+                <span>${turnTeam ? `${turnTeam.spent} pts gastados` : ""}</span>
+              </p>
+            </div>
+            <div class="admin-now__pick"><span>${turn?.kind === "penalty" ? "Repesca" : "Pick"}</span><strong>${turn?.kind === "penalty" ? "P" : String(turn?.pickNumber || 0).padStart(2, "0")}</strong><small>${turn?.kind === "penalty" ? `ronda ${turn.round}` : `de ${S.order.length}`}</small></div>
+          </div>
+          <div class="admin-actions">
+            <button class="btn btn--green btn--small" type="button" data-action="focus-pool">${icon("plus")} Elegir por el turno</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="toggle-pause">${icon(S.league.paused ? "play" : "pause")} ${S.league.paused ? "Reanudar" : "Pausar"}</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="undo"${draft.length ? "" : " disabled"}>${icon("undo")} Deshacer último</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="remove-pick">${icon("trash")} Quitar un pick</button>
+          </div>
+          <p class="form-hint" style="margin-top:10px">${lastEntry ? `Último: <strong>${escapeHTML(lastEntry.name)}</strong> para ${escapeHTML(lastParticipant?.name || "—")} · ${lastPick.price} pts` : "Todavía no hay picks registrados."}</p>
+        ` : final ? `
+          <div class="admin-now">
+            <div>
+              <p class="admin-now__eyebrow">Draft completado</p>
+              <p class="admin-now__name" style="font-size:clamp(1.8rem,3vw,2.7rem)">${draft.length} picks</p>
+              <p class="admin-now__meta"><span>${teams.length} equipos</span><span>${total} pts en juego</span><span>${validCount} de ${teams.length} válidos</span></p>
+            </div>
+            <div class="admin-now__pick" style="background:var(--green-soft);border-color:var(--green)"><span>Válidos</span><strong>${validCount}</strong><small>de ${teams.length}</small></div>
+          </div>
+          <div class="admin-actions">
+            <a class="btn btn--green btn--small" href="#/teams">Revisar equipos ${icon("arrow-right")}</a>
+            <button class="btn btn--ghost btn--small" type="button" data-action="remove-pick">${icon("trash")} Quitar un pick</button>
+            <button class="btn btn--danger btn--small" type="button" data-action="archive">${icon("archive")} Archivar liga</button>
+          </div>
+        ` : ""}
+      </section>
+
+      <section class="admin-card">
+        <div class="admin-card__head"><h2>Invitación</h2><span>${S.league.status === "registration" ? "Abierta" : "Cerrada"}</span></div>
+        ${renderAdminInvite()}
+      </section>
+
+      <section class="admin-card admin-card--wide">
+        <div class="admin-card__head"><h2>Participantes <span>${S.participants.length} de ${config.maxParticipants}</span></h2><span>${S.league.status === "registration" ? "Puedes renombrar o eliminar" : "Nombres bloqueados; puedes regenerar secretos"}</span></div>
+        ${renderParticipantsTable()}
+      </section>
+
+      <section class="admin-card admin-card--wide">
+        <div class="admin-card__head"><h2>Picks recientes</h2><span>${draft.length} en total</span></div>
+        ${renderAdminPicks()}
+      </section>
+
+      <section class="admin-card">
+        <div class="admin-card__head"><h2>Historial</h2><span>Últimos 20</span></div>
+        ${renderHistory()}
+      </section>
+
+      ${(draftStatus || final) ? `
+        <section class="admin-card danger-card">
+          <div class="admin-card__head"><h2>Reiniciar</h2><span>Acciones destructivas</span></div>
+          <p class="danger-copy">Las dos acciones piden escribir <strong>REINICIAR</strong>. La primera conserva la inscripción; la segunda archiva este intento y empieza de cero.</p>
+          <div class="danger-actions">
+            <button class="danger-action" type="button" data-action="reset-draft">
+              <strong>Reiniciar draft</strong>
+              <span>Mantiene participantes y secretos, borra todos los picks, desbloquea la lista y sortea un orden nuevo.</span>
+            </button>
+            <button class="danger-action" type="button" data-action="reset-tournament">
+              <strong>Reiniciar torneo</strong>
+              <span>Archiva esta liga y crea otra en inscripción, con enlace nuevo y sin participantes.</span>
+            </button>
+          </div>
+        </section>
+      ` : ""}
+    </div>
+  `;
+}
+
+function renderAdminInvite() {
+  if (S.league.status !== "registration") {
+    return `
+      <div class="closed-note">
+        ${icon("lock")}
+        <span>La inscripción está cerrada. El enlace deja de funcionar al abrir el draft; los nombres y el orden quedan bloqueados.</span>
+      </div>
+    `;
+  }
+  if (!S.token) {
+    return `
+      <div class="closed-note">
+        ${icon("key")}
+        <span>No se pudo leer el token. Pulsa regenerar para crear uno nuevo o revisa los permisos del admin.</span>
+        <button class="btn btn--small btn--ghost" type="button" data-action="regen-invite">${icon("refresh")} Regenerar</button>
+      </div>
+    `;
+  }
+  const url = inviteUrl();
+  return `
+    <div class="invite-box">
+      <p class="form-hint">Comparte este enlace solo con quien vaya a jugar. Quien lo abra podrá apuntarse mientras la inscripción siga abierta.</p>
+      <div class="invite-url">
+        <code title="${escapeHTML(url)}">${escapeHTML(url)}</code>
+        <button class="icon-btn" type="button" data-action="copy-invite" aria-label="Copiar enlace de invitación">${icon("copy")}</button>
+      </div>
+      <div class="invite-actions">
+        <button class="btn btn--small btn--ghost" type="button" data-action="copy-invite">${icon("copy")} Copiar enlace</button>
+        <button class="btn btn--small btn--ghost" type="button" data-action="regen-invite">${icon("refresh")} Regenerar</button>
+      </div>
+      <p class="invite-note">Si regeneras, el enlace anterior deja de funcionar de inmediato. Los participantes que ya están dentro no pierden su plaza. Caduca al abrir el draft.</p>
+    </div>
+  `;
+}
+
+function renderParticipantsTable() {
+  if (!S.participants.length) {
+    return `
+      <div class="empty-state" style="border:1px dashed var(--line-strong);background:var(--paper-light);padding:34px 20px">
+        <span class="empty-state__mark">${icon("users")}</span>
+        <h3>Sin participantes</h3>
+        <p>Comparte el enlace de invitación para que se apunte la gente. El draft necesita al menos 8.</p>
+        ${S.league.status === "registration" ? `<button class="btn btn--ghost" type="button" data-action="copy-invite">${icon("copy")} Copiar enlace</button>` : ""}
+      </div>
+    `;
+  }
+
+  const locked = S.league.status !== "registration";
+  return `
+    <div class="participants-table-wrap">
+      <table class="participants-table">
+        <thead>
+          <tr>
+            <th>Participante</th>
+            <th>Alta</th>
+            <th>Picks</th>
+            <th>Gasto</th>
+            <th style="text-align:right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${S.participants.map((participant) => {
+            const team = getTeam(participant.id);
+            return `
+              <tr>
+                <td>
+                  <span class="table-person">
+                    <span class="table-avatar" style="--team:${escapeHTML(participant.color)}">${escapeHTML(participantInitial(participant.name))}</span>
+                    ${escapeHTML(participant.name)}${isOwnParticipant(participant.id) ? " · tú" : ""}
+                  </span>
+                </td>
+                <td class="table-muted">${formatAgo(participant.createdAt)}</td>
+                <td class="table-muted">${team.count} / ${settings().rounds}${participant.penaltyPicks ? ` · ${participant.penaltyPicks} pen.` : ""}</td>
+                <td class="table-muted">${team.spent} pts</td>
+                <td>
+                  <div class="row-actions">
+                    ${locked ? `
+                      <span class="table-locked">${icon("lock")} Nombre</span>
+                    ` : `
+                      <button class="icon-btn" type="button" data-action="rename-participant" data-id="${escapeHTML(participant.id)}" aria-label="Renombrar a ${escapeHTML(participant.name)}">${icon("edit")}</button>
+                      <button class="icon-btn" type="button" data-action="remove-participant" data-id="${escapeHTML(participant.id)}" aria-label="Eliminar a ${escapeHTML(participant.name)}">${icon("trash")}</button>
+                    `}
+                    <button class="icon-btn" type="button" data-action="regen-secret" data-id="${escapeHTML(participant.id)}" aria-label="Regenerar el secreto de ${escapeHTML(participant.name)}" title="Regenerar secreto">${icon("key")}</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderAdminPicks() {
+  const picks = [...draftPicks()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 12);
+  if (!picks.length) return '<p class="rail-empty">Todavía no hay picks registrados.</p>';
+  return `
+    <div class="admin-picks">
+      ${picks.map((pick) => {
+        const entry = getLeagueEntry(pick.leagueEntryId);
+        const participant = getParticipant(pick.participantId);
+        return `
+          <div class="admin-pick">
+            <span class="admin-pick__sprite">${entry ? entrySprite(entry, { decorative: true }) : ""}</span>
+            <span class="admin-pick__main">
+              <span class="admin-pick__name">${escapeHTML(entry?.name || "—")}</span>
+              <span class="admin-pick__meta">${escapeHTML(participant.name)} · ${pick.kind === "penalty" ? "repesca" : `pick ${pick.pickNumber}`} · ${formatAgo(pick.createdAt)}</span>
+            </span>
+            <span class="admin-pick__price">${pick.price} pts</span>
+            <button class="text-btn text-btn--danger" type="button" data-action="remove-pick" data-id="${escapeHTML(pick.id)}">Quitar</button>
+          </div>
+        `;
+      }).join("")}
+    </div>
+    ${draftPicks().length > 12 ? `<button class="btn btn--ghost btn--small" type="button" data-action="remove-pick">Ver todos los picks (${draftPicks().length})</button>` : ""}
+  `;
+}
+
+function renderHistory() {
+  if (!S.history.length) return '<p class="rail-empty">Todavía no hay movimientos.</p>';
+  return `
+    <ol class="history-list">
+      ${S.history.map((item) => `
+        <li class="history-item">
+          <span class="history-item__dot"></span>
+          <div>
+            <p class="history-item__text">${escapeHTML(item.text)}</p>
+            <p class="history-item__detail">${escapeHTML(item.detail || "")}</p>
+          </div>
+          <span class="history-item__time">${formatAgo(item.createdAt)}</span>
+        </li>
+      `).join("")}
+    </ol>
+  `;
+}
+
+/* --------------------------------------------------------------------------
+   Filtros, pool y favoritos
+   -------------------------------------------------------------------------- */
+
+function updateFilterChrome() {
+  const pickedIds = new Set(S.picks.map((pick) => pick.entryId));
+  const availableCount = S.entries.filter((entry) => !pickedIds.has(entry.id)).length;
+  const pickedCount = S.entries.length - availableCount;
+  const countNode = $("#toolbar-count");
+  if (countNode) countNode.textContent = `${availableCount} disponibles · ${pickedCount} elegidos`;
+
+  const favCount = $("#fav-count");
+  if (favCount) favCount.textContent = S.favorites.length;
+
+  const filterCount = $("#filter-count");
+  if (filterCount) filterCount.textContent = activeFilterCount();
+
+  const clear = $("#clear-filters");
+  if (clear) clear.hidden = !hasActiveFilters();
+
+  const deck = $("#filter-deck");
+  if (deck) deck.dataset.open = String(S.filterDeckOpen);
+
+  const toggle = $("#filter-toggle");
+  if (toggle) toggle.setAttribute("aria-expanded", String(S.filterDeckOpen));
+
+  const favToggle = $('[data-action="toggle-favorites"]');
+  if (favToggle) favToggle.setAttribute("aria-pressed", String(S.filters.favoritesOnly));
+
+  $$('[data-action="availability"]').forEach((button) => {
+    button.setAttribute("aria-pressed", String(button.dataset.value === S.filters.availability));
+  });
+
+  $$('[data-action="type"]').forEach((button) => {
+    button.setAttribute("aria-pressed", String(S.filters.types.includes(button.dataset.type)));
+  });
+
+  const anyType = $('[data-action="type-any"]');
+  if (anyType) anyType.setAttribute("aria-pressed", String(S.filters.types.length === 0));
+
+  const poolCountLine = $("#pool-count-line");
+  if (poolCountLine) {
+    const filtered = getFilteredEntries();
+    const { favorites, rest } = splitPool(filtered);
+    const shown = S.filters.types.length >= 2
+      ? Math.min(filtered.length, S.limit)
+      : S.filters.favoritesOnly
+        ? favorites.length
+        : favorites.length + Math.min(rest.length, S.limit);
+    poolCountLine.textContent = filtered.length ? `Mostrando ${shown} de ${filtered.length}` : "Sin resultados";
+  }
+}
+
+function renderPoolAndCounts({ focusStarId = null, focusFavoriteId = null } = {}) {
+  const pool = $("#pool");
+  if (pool) pool.innerHTML = renderPool(S.view === "draft" && S.league?.status !== "registration" && Boolean(S.league));
+  updateFilterChrome();
+  if (focusStarId) {
+    const star = document.getElementById(`star-${focusStarId}`);
+    if (star) star.focus({ preventScroll: true });
+  }
+  if (focusFavoriteId) {
+    const handle = $(`[data-fav-drag="${focusFavoriteId}"]`);
+    if (handle) handle.focus({ preventScroll: true });
+  }
+}
+
+function clearFilters({ focus = false } = {}) {
+  S.filters = {
+    query: "",
+    availability: "available",
+    mega: "all",
+    price: "all",
+    types: [],
+    favoritesOnly: false,
+    sort: "default",
+  };
+  S.limit = 60;
+  render();
+  if (focus) $("#search-input")?.focus();
+}
+
+function toggleFavorite(entryId) {
+  const entry = getEntry(entryId);
+  if (!entry) return;
+  const index = S.favorites.indexOf(entryId);
+  if (index >= 0) {
+    S.favorites.splice(index, 1);
+  } else {
+    if (getEntryPick(entryId)) {
+      showToast("Ese Pokémon ya está elegido. No se puede añadir a favoritos.");
+      return;
+    }
+    S.favorites.unshift(entryId);
+  }
+  commitFavorites();
+  renderPoolAndCounts({ focusStarId: entryId });
+  if (S.modalKind === "detail") openEntryDetail(entryId, { keepScroll: true });
+  if (S.favoriteWarning) {
+    showToast("No se pudo guardar en este navegador. Los favoritos funcionarán solo durante esta sesión.");
+    S.favoriteWarning = false;
+  }
+}
+
+function clearFavorites() {
+  if (!S.favorites.length) return;
+  openConfirm({
+    title: "Quitar todos los favoritos",
+    body: `<p>Se quitarán <strong>${S.favorites.length}</strong> ${S.favorites.length === 1 ? "favorito" : "favoritos"} de este navegador. No afecta al draft ni a los equipos.</p>`,
+    confirmLabel: "Quitar todos",
+    danger: true,
+    onConfirm: () => {
+      S.favorites = [];
+      commitFavorites();
+      closeModal();
+      renderPoolAndCounts();
+      showToast("Favoritos vaciados.");
+    },
+  });
+}
+
+function clearFavoriteDropMarks() {
+  $$(".entry.is-drop-before, .entry.is-drop-after").forEach((row) => {
+    row.classList.remove("is-drop-before", "is-drop-after");
+  });
+}
+
+function reorderFavorite(draggedId, targetId, after) {
+  const from = S.favorites.indexOf(draggedId);
+  if (from < 0) return false;
+  const next = S.favorites.filter((id) => id !== draggedId);
+  let target = next.indexOf(targetId);
+  if (target < 0) return false;
+  if (after) target += 1;
+  next.splice(target, 0, draggedId);
+  if (next.every((id, index) => id === S.favorites[index])) return false;
+  S.favorites = next;
+  if (S.favoriteSort !== "manual") {
+    S.favoriteSort = "manual";
+    commitFavoriteSort();
+  }
+  commitFavorites();
+  return true;
+}
+
+function moveFavoriteBy(entryId, delta) {
+  const from = S.favorites.indexOf(entryId);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= S.favorites.length) return;
+  const next = [...S.favorites];
+  next.splice(to, 0, next.splice(from, 1)[0]);
+  S.favorites = next;
+  S.favoriteSort = "manual";
+  commitFavorites();
+  commitFavoriteSort();
+  renderPoolAndCounts({ focusFavoriteId: entryId });
+  const entry = getEntry(entryId);
+  showToast(`${entry ? entry.name : "Favorito"} movido a la posición ${to + 1} de ${S.favorites.length}.`);
+}
+
+function startFavoriteDrag(event) {
+  const handle = event.target.closest("[data-fav-drag]");
+  if (!handle || event.button !== 0) return;
+  const row = handle.closest(".entry");
+  if (!row) return;
+  event.preventDefault();
+  handle.focus({ preventScroll: true });
+  favDrag = {
+    id: handle.dataset.favDrag,
+    pointerId: event.pointerId,
+    row,
+    targetId: null,
+    after: false,
+    moved: false,
+    startX: event.clientX,
+    startY: event.clientY,
+  };
+}
+
+function updateFavoriteDrag(event) {
+  if (!favDrag || event.pointerId !== favDrag.pointerId) return;
+  if (!favDrag.moved) {
+    if (Math.hypot(event.clientX - favDrag.startX, event.clientY - favDrag.startY) < 4) return;
+    favDrag.moved = true;
+    favDrag.row.classList.add("is-dragging");
+    favDrag.row.style.zIndex = "3";
+    document.body.classList.add("is-dragging-favorite");
+  }
+  event.preventDefault();
+  clearFavoriteDropMarks();
+  const element = document.elementFromPoint(event.clientX, event.clientY);
+  const target = element?.closest?.(".entry.is-favorite") || null;
+  if (!target || target === favDrag.row) {
+    favDrag.targetId = null;
+    return;
+  }
+  const rect = target.getBoundingClientRect();
+  const after = event.clientY > rect.top + rect.height / 2;
+  target.classList.add(after ? "is-drop-after" : "is-drop-before");
+  favDrag.targetId = target.dataset.entryId;
+  favDrag.after = after;
+  const edge = 56;
+  if (event.clientY < edge) window.scrollBy(0, -14);
+  else if (event.clientY > window.innerHeight - edge) window.scrollBy(0, 14);
+}
+
+function endFavoriteDrag(commit) {
+  if (!favDrag) return;
+  const { row, id, targetId, after, moved } = favDrag;
+  favDrag = null;
+  row.style.zIndex = "";
+  row.classList.remove("is-dragging");
+  document.body.classList.remove("is-dragging-favorite");
+  clearFavoriteDropMarks();
+  if (!commit || !moved || !targetId) return;
+  if (!reorderFavorite(id, targetId, after)) return;
+  renderPoolAndCounts({ focusFavoriteId: id });
+  const entry = getEntry(id);
+  showToast(`${entry ? entry.name : "Favorito"} movido en tus favoritos.`);
+}
+
+/* --------------------------------------------------------------------------
+   Picks
+   -------------------------------------------------------------------------- */
+
+function evaluatePick(entry, participantId) {
+  const config = settings();
+  const team = getTeam(participantId);
+  const picksLeftAfter = config.rounds - team.count - 1;
+  const spentAfter = team.spent + entry.price;
+  if (picksLeftAfter < 0) {
+    return {
+      valid: false,
+      reason: `El equipo ya tiene ${config.rounds} Pokémon. Quita uno antes de añadir otro.`,
+      spentAfter,
+      picksLeftAfter,
+    };
+  }
+
+  const available = S.entries.filter((candidate) => (
+    candidate.id !== entry.id && !getEntryPick(candidate.id)
+  ));
+  const pricesAsc = available.map((candidate) => candidate.price).sort((a, b) => a - b);
+  const pricesDesc = [...pricesAsc].reverse();
+  const minFuture = pricesAsc.slice(0, picksLeftAfter).reduce((sum, price) => sum + price, 0);
+  const maxFuture = pricesDesc.slice(0, picksLeftAfter).reduce((sum, price) => sum + price, 0);
+  const minFinal = spentAfter + minFuture;
+  const maxFinal = spentAfter + maxFuture;
+
+  if (minFinal > config.budget) {
+    return {
+      valid: false,
+      reason: `Con este pick, el equipo no podría bajar de ${minFinal} pts aunque el resto costara lo mínimo. El máximo es ${config.budget}.`,
+      spentAfter,
+      picksLeftAfter,
+      minFinal,
+      maxFinal,
+    };
+  }
+  if (maxFinal < config.minSpend) {
+    return {
+      valid: false,
+      reason: `Con este pick, el equipo ya no podría llegar a ${config.minSpend} pts ni gastando el máximo en los picks que quedan.`,
+      spentAfter,
+      picksLeftAfter,
+      minFinal,
+      maxFinal,
+    };
+  }
+  return {
+    valid: true,
+    reason: `Podrá cerrar entre ${config.minSpend} y ${config.budget} pts con ${plural(picksLeftAfter, "pick restante", "picks restantes")}.`,
+    spentAfter,
+    picksLeftAfter,
+    minFinal,
+    maxFinal,
+  };
+}
+
+function pickRequestId(entryId, turn) {
+  const key = `${S.league.id}:${entryId}:${turn.kind}:${turn.pickNumber}:${turn.participantId}`;
+  const now = Date.now();
+  if (S.lastPickRequest && S.lastPickRequest.key === key && now - S.lastPickRequest.at < 60000) {
+    return S.lastPickRequest.id;
+  }
+  const id = randomUUID();
+  S.lastPickRequest = { key, id, at: now };
+  return id;
+}
+
+function openPickDialog(entryId) {
+  const entry = getEntry(entryId);
+  const turn = getCurrentTurn();
+  if (!entry || !turn) return;
+  if (!canPickNow()) {
+    showToast(S.league?.paused ? "El draft está pausado." : "No es tu turno.");
+    return;
+  }
+  const participant = getParticipant(turn.participantId);
+  const evaluation = evaluatePick(entry, participant.id);
+  const config = settings();
+  const preview = `
+    <div class="pick-preview">
+      <span class="pick-preview__sprite">${entry.sprite ? `<img src="${escapeHTML(entry.sprite)}" alt="" width="56" height="56">` : ""}</span>
+      <div>
+        <h3>${escapeHTML(entry.name)}</h3>
+        <div class="pick-preview__types">${entry.types.map((typeId) => typeTag(typeId)).join("")}</div>
+        <p class="pick-preview__price"><strong>${entry.price}</strong> pts · ${entry.isMega ? "Mega" : "entrada normal"}${entry.spriteApproximate ? " · sprite aproximado" : ""}</p>
+      </div>
+    </div>
+    <div class="pick-budget">
+      <div class="pick-budget__line"><span>Equipo</span><strong>${escapeHTML(participant.name)}</strong></div>
+      <div class="pick-budget__line"><span>Turno</span><strong>${turn.kind === "penalty" ? `Repesca · ronda ${turn.round}` : `${turn.pickNumber} de ${S.order.length} · ronda ${turn.round}`}</strong></div>
+      <div class="pick-budget__line"><span>Gasto después del pick</span><strong>${evaluation.spentAfter} / ${config.budget} pts</strong></div>
+      <div class="pick-budget__line"><span>Picks restantes</span><strong>${Math.max(evaluation.picksLeftAfter, 0)}</strong></div>
+      <div class="pick-budget__verdict ${evaluation.valid ? "is-ok" : "is-bad"}">
+        ${icon(evaluation.valid ? "check" : "info")} <span>${escapeHTML(evaluation.reason)}</span>
+      </div>
+      ${S.isAdmin ? `<p class="form-hint" style="margin-top:6px">Estás eligiendo como admin por ${escapeHTML(participant.name)}.</p>` : ""}
+    </div>
+  `;
+
+  S.modalKind = "pick";
+  openModal({
+    title: "Confirmar pick",
+    body: preview,
+    actions: [
+      { label: "Cancelar", variant: "ghost", action: "close" },
+      {
+        label: `Elegir para ${participant.name}`,
+        variant: "primary",
+        disabled: !evaluation.valid,
+        onClick: () => submitPick(entry, turn),
+      },
+    ],
+  });
+}
+
+async function submitPick(entry, turn) {
+  if (!S.league || S.pickSubmitting) return;
+  S.pickSubmitting = true;
+  try {
+    await submitPickOnce(entry, turn);
+  } finally {
+    S.pickSubmitting = false;
+  }
+}
+
+async function submitPickOnce(entry, turn) {
+  if (getEntryPick(entry.id)) {
+    closeModal();
+    showToast("Ese Pokémon acaba de ser elegido. Prueba con otro.");
+    await refresh();
+    return;
+  }
+  const evaluation = evaluatePick(entry, turn.participantId);
+  if (!evaluation.valid) {
+    showToast(evaluation.reason);
+    return;
+  }
+  const requestId = pickRequestId(entry.id, turn);
+  const args = {
+    p_league_id: S.league.id,
+    p_league_entry_id: entry.leagueEntryId,
+    p_request_id: requestId,
+  };
+  if (!S.isAdmin && S.identity) args.p_secret = S.identity.secret;
+
+  try {
+    const { data, error } = await supabase.rpc("make_pick", args);
+    if (error) throw error;
+    closeModal();
+    await refresh();
+    const result = data || {};
+    showToast(`${result.entry_name || entry.name} → ${result.participant_name || getParticipant(turn.participantId).name} · ${result.price || entry.price} pts`, S.isAdmin ? {
+      actionLabel: "Deshacer",
+      onAction: () => openUndoDialog(),
+    } : {});
+  } catch (error) {
+    closeModal();
+    const message = errorMessage(error);
+    const stale = /No es tu turno|ya no está disponible|no está en curso|está pausado|está archivada/i.test(message);
+    showToast(stale ? `La liga cambió. ${message}` : message);
+    await refresh();
+  }
+}
+
+function openUndoDialog() {
+  if (S.picks.some((pick) => pick.kind === "edit")) {
+    showToast("Hay equipos editados después del draft. Reinicia el draft para corregir picks.");
+    return;
+  }
+  const picks = draftPicks();
+  if (!picks.length) {
+    showToast("No hay picks que deshacer.");
+    return;
+  }
+  const last = [...picks].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))[0];
+  const entry = getLeagueEntry(last.leagueEntryId);
+  const participant = getParticipant(last.participantId);
+  openConfirm({
+    title: "Deshacer el último pick",
+    body: `<p><strong>${escapeHTML(entry?.name || "—")}</strong> volverá a la lista y el turno retrocederá a ${escapeHTML(participant.name)}.</p><p class="form-hint">Se pausará el draft. Si ya había terminado, volverá a estar en curso. Esta corrección no penaliza al equipo.</p>`,
+    confirmLabel: "Deshacer pick",
+    danger: true,
+    onConfirm: async () => {
+      try {
+        const { error } = await supabase.rpc("undo_last_pick", { p_league_id: S.league.id });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        showToast("Pick deshecho. El Pokémon vuelve a estar disponible y el draft queda pausado.");
+      } catch (error) {
+        closeModal();
+        showToast(errorMessage(error));
+        await refresh();
+      }
+    },
+  });
+}
+
+function openRemovePickDialog(pickId = null) {
+  if (!S.league || !["draft", "final"].includes(S.league.status)) {
+    showToast("El draft no está en curso.");
+    return;
+  }
+  if (S.picks.some((pick) => pick.kind === "edit")) {
+    showToast("Hay equipos editados después del draft. Reinicia el draft para corregir picks.");
+    return;
+  }
+  if (pickId) {
+    const pick = S.picks.find((item) => item.id === pickId);
+    if (!pick) return;
+    const entry = getLeagueEntry(pick.leagueEntryId);
+    const participant = getParticipant(pick.participantId);
+    closeModal();
+    openConfirm({
+      title: "Quitar un pick concreto",
+      body: `<p><strong>${escapeHTML(entry?.name || "—")}</strong> saldrá del equipo de ${escapeHTML(participant.name)} y volverá a la lista.</p><p>El equipo deberá reponerlo al final, en la fase de penalización, en orden serpiente. El resto del draft no cambia y el draft se pausará.</p><p class="form-hint">No es lo mismo que deshacer: aquí no se retrocede el turno.</p>`,
+      confirmLabel: "Quitar pick",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          const { error } = await supabase.rpc("remove_pick", {
+            p_league_id: S.league.id,
+            p_pick_id: pick.id,
+          });
+          if (error) throw error;
+          closeModal();
+          await refresh();
+          showToast("Pick quitado. El equipo afectado repondrá al final.");
+        } catch (error) {
+          closeModal();
+          showToast(errorMessage(error));
+          await refresh();
+        }
+      },
+    });
+    return;
+  }
+
+  const picks = [...draftPicks()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  S.modalKind = "remove-pick";
+  openModal({
+    title: "Quitar un pick",
+    wide: true,
+    body: picks.length ? `
+      <p class="form-hint" style="margin-bottom:12px">Elige el pick que quieres retirar. El Pokémon vuelve a la lista y el equipo repone al final; no se retrocede el turno.</p>
+      <div class="remove-pick-list">
+        ${picks.map((pick) => {
+          const entry = getLeagueEntry(pick.leagueEntryId);
+          const participant = getParticipant(pick.participantId);
+          return `
+            <div class="admin-pick">
+              <span class="admin-pick__sprite">${entry ? entrySprite(entry, { decorative: true }) : ""}</span>
+              <span class="admin-pick__main">
+                <span class="admin-pick__name">${escapeHTML(entry?.name || "—")}</span>
+                <span class="admin-pick__meta">${escapeHTML(participant.name)} · ${pick.kind === "penalty" ? "repesca" : `pick ${pick.pickNumber}`} · ${formatAgo(pick.createdAt)}</span>
+              </span>
+              <span class="admin-pick__price">${pick.price} pts</span>
+              <button class="btn btn--danger btn--small" type="button" data-action="remove-pick" data-id="${escapeHTML(pick.id)}">Quitar</button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    ` : '<p class="rail-empty">No hay picks que quitar.</p>',
+    actions: [{ label: "Cerrar", variant: "ghost", action: "close" }],
+  });
+}
+
+/* --------------------------------------------------------------------------
+   Acciones de admin
+   -------------------------------------------------------------------------- */
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (error) {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand("copy");
+      area.remove();
+      return ok;
+    } catch (fallbackError) {
+      return false;
+    }
+  }
+}
+
+function inviteUrl() {
+  if (!S.token) return "";
+  return `${window.location.origin}${window.location.pathname}?token=${encodeURIComponent(S.token)}`;
+}
+
+function recoveryLink(secret) {
+  return `${window.location.origin}${window.location.pathname}#/recover?secret=${encodeURIComponent(secret)}`;
+}
+
+function openNewLeagueDialog() {
+  S.modalKind = "new-league";
+  openModal({
+    title: "Crear liga",
+    body: `
+      <div class="field">
+        <label class="field__label" for="league-name-input">Nombre de la liga</label>
+        <input class="input" id="league-name-input" type="text" maxlength="100" placeholder="Liga de los Martes" autofocus>
+      </div>
+      <div class="field">
+        <label class="field__label" for="league-season-input">Temporada <span style="font-weight:400">(opcional)</span></label>
+        <input class="input" id="league-season-input" type="text" maxlength="100" placeholder="2026 · Temporada 1">
+      </div>
+      <p class="form-hint">Se copiará la lista maestra actual (${S.catalog.meta.entryCount} entradas) y se congelarán sus precios. La liga empieza en inscripción.</p>
+      <p class="form-error modal__error" id="league-error" hidden></p>
+    `,
+    actions: [
+      { label: "Cancelar", variant: "ghost", action: "close" },
+      {
+        label: "Crear liga",
+        variant: "primary",
+        onClick: async () => {
+          const name = $("#league-name-input").value.trim();
+          const season = $("#league-season-input").value.trim();
+          const errorNode = $("#league-error");
+          if (name.length < 1) {
+            errorNode.hidden = false;
+            errorNode.textContent = "Ponle un nombre a la liga.";
+            $("#league-name-input").focus();
+            return;
+          }
+          try {
+            const { data, error } = await supabase.rpc("create_league", {
+              p_name: name,
+              p_season: season || null,
+            });
+            if (error) throw error;
+            closeModal();
+            await refresh();
+            showToast("Liga creada. Comparte el enlace de invitación del panel.");
+            if (data?.token) {
+              openSecretDialog("Enlace de invitación", `${window.location.origin}${window.location.pathname}?token=${data.token}`, "Cópialo y compártelo con quienes vayan a jugar. Caduca al abrir el draft.");
+            }
+          } catch (error) {
+            errorNode.hidden = false;
+            errorNode.textContent = errorMessage(error);
+          }
+        },
+      },
+    ],
+  });
+}
+
+function openStartDraftDialog() {
+  if (!S.league) return;
+  if (S.participants.length < 8) {
+    showToast("Necesitas al menos 8 participantes para abrir el draft.");
+    return;
+  }
+  openConfirm({
+    title: "Abrir el draft",
+    body: `<p>Se cerrará la inscripción y se sorteará el orden de ${S.participants.length} participantes. Los nombres y el enlace de invitación quedarán bloqueados.</p><p class="form-hint">Cada equipo tendrá ${settings().rounds} turnos. Después podrás pausar, corregir y deshacer.</p>`,
+    confirmLabel: "Abrir draft",
+    onConfirm: async () => {
+      try {
+        const { error } = await supabase.rpc("start_draft", { p_league_id: S.league.id });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        showToast("Draft abierto. El orden ya está sorteado.");
+      } catch (error) {
+        closeModal();
+        showToast(errorMessage(error));
+        await refresh();
+      }
+    },
+  });
+}
+
+function openArchiveDialog() {
+  if (!S.league) return;
+  const invalid = getTeams().filter((team) => !teamIsValid(team)).length;
+  const body = invalid
+    ? `<p>Hay <strong>${invalid} ${invalid === 1 ? "equipo" : "equipos"}</strong> incompletos o fuera del presupuesto. Se archivará igualmente en modo lectura. No se puede restaurar.</p>`
+    : "<p>La liga quedará en modo lectura. Los equipos, picks e historial se conservan, pero no se puede restaurar.</p>";
+  openConfirm({
+    title: "Archivar la liga",
+    body,
+    confirmLabel: "Archivar liga",
+    danger: true,
+    requireWord: invalid ? "ARCHIVAR" : null,
+    onConfirm: async () => {
+      try {
+        const archiveId = S.league.id;
+        const { error } = await supabase.rpc("archive_league", {
+          p_league_id: archiveId,
+          p_force: invalid > 0,
+        });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        window.location.hash = `#/archive/${archiveId}`;
+        showToast("Liga archivada. Queda disponible en el archivo.");
+      } catch (error) {
+        closeModal();
+        showToast(errorMessage(error));
+        await refresh();
+      }
+    },
+  });
+}
+
+function openResetDialog(kind) {
+  if (!S.league) return;
+  const draft = kind === "draft";
+  openConfirm({
+    title: draft ? "Reiniciar el draft" : "Reiniciar el torneo",
+    body: draft
+      ? "<p>Se borrarán todos los picks y la fase de penalización. Se conservan participantes, nombres y secretos; se sortea un orden nuevo y la lista queda libre. No se puede deshacer.</p>"
+      : "<p>Esta liga se archivará y se creará otra en inscripción, sin participantes y con un enlace nuevo. La liga actual no se puede restaurar.</p>",
+    confirmLabel: draft ? "Reiniciar draft" : "Reiniciar torneo",
+    danger: true,
+    requireWord: "REINICIAR",
+    onConfirm: async () => {
+      try {
+        const rpc = draft ? "reset_draft" : "reset_tournament";
+        const { error } = await supabase.rpc(rpc, {
+          p_league_id: S.league.id,
+          p_confirmation: "REINICIAR",
+        });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        showToast(draft ? "Draft reiniciado. Orden nuevo sorteado." : "Torneo reiniciado. La liga nueva está en inscripción.");
+      } catch (error) {
+        closeModal();
+        showToast(errorMessage(error));
+        await refresh();
+      }
+    },
+  });
+}
+
+function openRenameParticipantDialog(participantId) {
+  const participant = getParticipant(participantId);
+  openPrompt({
+    title: "Renombrar participante",
+    label: `Nuevo nombre para ${participant.name}`,
+    value: participant.name,
+    onSubmit: async (value) => {
+      const clean = cleanName(value);
+      if (clean.length < 2 || clean.length > 100) return "El nombre debe tener entre 2 y 100 caracteres.";
+      try {
+        const { error } = await supabase.rpc("admin_rename_participant", {
+          p_league_id: S.league.id,
+          p_participant_id: participantId,
+          p_name: clean,
+        });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        showToast("Nombre actualizado.");
+        return null;
+      } catch (error) {
+        return errorMessage(error);
+      }
+    },
+  });
+}
+
+function openRemoveParticipantDialog(participantId) {
+  const participant = getParticipant(participantId);
+  openConfirm({
+    title: "Eliminar participante",
+    body: `<p><strong>${escapeHTML(participant.name)}</strong> perderá su plaza y su secreto. Si vuelve, tendrá que usar el enlace y elegir otro nombre.</p><p class="form-hint">Solo se puede hacer antes de abrir el draft.</p>`,
+    confirmLabel: "Eliminar",
+    danger: true,
+    onConfirm: async () => {
+      try {
+        const { error } = await supabase.rpc("admin_remove_participant", {
+          p_league_id: S.league.id,
+          p_participant_id: participantId,
+        });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        showToast("Participante eliminado.");
+      } catch (error) {
+        closeModal();
+        showToast(errorMessage(error));
+        await refresh();
+      }
+    },
+  });
+}
+
+function openRegenerateSecretDialog(participantId) {
+  const participant = getParticipant(participantId);
+  openConfirm({
+    title: "Regenerar secreto",
+    body: `<p>Se generará un secreto nuevo para <strong>${escapeHTML(participant.name)}</strong>. El secreto anterior dejará de valer inmediatamente.</p><p class="form-hint">Úsalo solo si ha perdido el acceso en su navegador. Cópialo y dáselo por un canal privado.</p>`,
+    confirmLabel: "Regenerar secreto",
+    danger: true,
+    onConfirm: async () => {
+      try {
+        const { data, error } = await supabase.rpc("regenerate_participant_secret", {
+          p_league_id: S.league.id,
+          p_participant_id: participantId,
+        });
+        if (error) throw error;
+        if (S.identity?.participantId === participantId) {
+          saveIdentity({ ...S.identity, secret: data.secret });
+        }
+        closeModal();
+        await refresh();
+        openSecretDialog(
+          "Secreto nuevo",
+          data.secret,
+          `Dáselo a ${data.name}. El secreto anterior ya no funciona. También puedes enviarle el enlace de recuperación.`,
+          { recoveryUrl: recoveryLink(data.secret) },
+        );
+      } catch (error) {
+        closeModal();
+        showToast(errorMessage(error));
+      }
+    },
+  });
+}
+
+function openSecretDialog(title, value, note, options = {}) {
+  const recovery = options.recoveryUrl ? `
+    <p class="form-hint" style="margin-top:14px">Enlace de recuperación:</p>
+    <div class="secret-box"><code>${escapeHTML(options.recoveryUrl)}</code></div>
+    <div class="invite-actions">
+      <button class="btn btn--small btn--ghost" type="button" data-action="copy-recovery" data-url="${escapeHTML(options.recoveryUrl)}">${icon("copy")} Copiar enlace</button>
+    </div>
+    <p class="form-hint">El enlace contiene el secreto: trátalo como privado y no lo publiques.</p>
+  ` : "";
+  S.modalKind = "secret";
+  openModal({
+    title,
+    body: `
+      <p class="form-hint">${escapeHTML(note)}</p>
+      <div class="secret-box"><code>${escapeHTML(value)}</code></div>
+      <div class="invite-actions">
+        <button class="btn btn--small btn--ghost" type="button" data-action="copy-secret" data-secret="${escapeHTML(value)}">${icon("copy")} Copiar</button>
+      </div>
+      ${recovery}
+    `,
+    actions: [{ label: "Cerrar", variant: "ghost", action: "close" }],
+  });
+}
+
+/* --------------------------------------------------------------------------
+   Modales, toasts y entrada
+   -------------------------------------------------------------------------- */
+
+function openModal({ title, body, actions = [], onClose = null, wide = false }) {
+  const modal = $("#modal");
+  if (!modal) return;
+  S.lastFocus = document.activeElement;
+  S.modalOnClose = onClose;
+  modal.classList.toggle("modal--wide", wide);
+  $("#modal-title").textContent = title;
+  $("#modal-body").innerHTML = body;
+  const actionWrap = $("#modal-actions");
+  actionWrap.innerHTML = "";
+  actions.forEach((action) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `btn btn--${action.variant || "ghost"}`;
+    button.textContent = action.label;
+    if (action.disabled) button.disabled = true;
+    if (action.action === "close") button.addEventListener("click", closeModal);
+    else if (typeof action.onClick === "function") button.addEventListener("click", action.onClick);
+    actionWrap.appendChild(button);
+  });
+  if (!actions.length) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn--ghost";
+    button.textContent = "Cerrar";
+    button.addEventListener("click", closeModal);
+    actionWrap.appendChild(button);
+  }
+  if (!modal.open) modal.showModal();
+  document.body.classList.add("is-locked");
+  const autofocus = modal.querySelector("[autofocus]");
+  if (autofocus) autofocus.focus();
+}
+
+function closeModal() {
+  const modal = $("#modal");
+  if (!modal || !modal.open) return;
+  modal.close();
+}
+
+function openConfirm({ title, body, confirmLabel = "Confirmar", danger = false, requireWord = false, onConfirm }) {
+  const extra = requireWord ? `
+    <label class="field">
+      <span class="field__label">Escribe <span class="confirm-word">${escapeHTML(requireWord)}</span> para confirmar</span>
+      <input class="input" id="confirm-text" type="text" autocomplete="off" spellcheck="false">
+    </label>
+    <p class="form-error modal__error" id="confirm-error" hidden></p>
+  ` : "";
+  const confirmVariant = danger ? "danger" : "primary";
+  openModal({
+    title,
+    body: `${body}${extra}`,
+    actions: [
+      { label: "Cancelar", variant: "ghost", action: "close" },
+      {
+        label: confirmLabel,
+        variant: confirmVariant,
+        disabled: Boolean(requireWord),
+        onClick: () => {
+          if (requireWord) {
+            const input = $("#confirm-text");
+            const value = input ? input.value.trim() : "";
+            if (value !== requireWord) {
+              const error = $("#confirm-error");
+              if (error) {
+                error.hidden = false;
+                error.textContent = `Escribe ${requireWord} exactamente para continuar.`;
+              }
+              input?.focus();
+              return;
+            }
+          }
+          onConfirm();
+        },
+      },
+    ],
+  });
+  if (requireWord) {
+    const input = $("#confirm-text");
+    const confirm = $("#modal-actions .btn:last-child");
+    const error = $("#confirm-error");
+    input?.addEventListener("input", () => {
+      confirm.disabled = input.value !== requireWord;
+      if (error) error.hidden = true;
+    });
+    input?.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        confirm.click();
+      }
+    });
+    window.setTimeout(() => input?.focus(), 40);
+  }
+}
+
+function openPrompt({ title, label, value = "", confirmLabel = "Guardar", onSubmit }) {
+  S.modalKind = "prompt";
+  openModal({
+    title,
+    body: `
+      <div class="field">
+        <label class="field__label" for="prompt-value">${escapeHTML(label)}</label>
+        <input class="input" id="prompt-value" type="text" value="${escapeHTML(value)}" maxlength="100" autocomplete="off" autofocus>
+      </div>
+      <p class="form-error modal__error" id="prompt-error" hidden></p>
+    `,
+    actions: [
+      { label: "Cancelar", variant: "ghost", action: "close" },
+      {
+        label: confirmLabel,
+        variant: "primary",
+        onClick: async () => {
+          const input = $("#prompt-value");
+          const errorNode = $("#prompt-error");
+          const error = await onSubmit(input.value);
+          if (error) {
+            if (errorNode) {
+              errorNode.hidden = false;
+              errorNode.textContent = error;
+            }
+            input.focus();
+          }
+        },
+      },
+    ],
+  });
+  const input = $("#prompt-value");
+  input?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      $("#modal-actions .btn:last-child").click();
+    }
+  });
+  window.setTimeout(() => {
+    input?.focus();
+    input?.select();
+  }, 40);
+}
+
+function openEntryDetail(entryId, { keepScroll = false } = {}) {
+  const entry = getEntry(entryId);
+  if (!entry) return;
+  const pick = getEntryPick(entry.id);
+  const buyer = pick ? getParticipant(pick.participantId) : null;
+  const isFavorite = S.favorites.includes(entry.id);
+  const canFavorite = !pick || isFavorite;
+  const canPick = canPickNow() && !pick;
+  const styles = entry.styleSets.length ? `
+    <div class="detail__fact" style="grid-column:1/-1">
+      <dt>Estilos</dt>
+      <dd>
+        <div class="style-list">
+          ${entry.styleSets.map((style) => `
+            <div class="style-row">
+              <span>${escapeHTML(style.label)}</span>
+              <span class="style-row__types">${style.types.map((typeId) => typeTag(typeId)).join("")}</span>
+            </div>
+          `).join("")}
+        </div>
+      </dd>
+    </div>
+  ` : "";
+  const detail = `
+    <div class="detail">
+      <div class="detail__top">
+        <div class="detail__sprite">${entry.sprite ? `<img src="${escapeHTML(entry.sprite)}" alt="" width="86" height="86">` : entrySprite(entry, { className: "detail__fallback" })}</div>
+        <div>
+          <h2>${escapeHTML(entry.name)}</h2>
+          <div class="detail__badges">
+            ${entry.isMega ? '<span class="badge badge--mega">Mega</span>' : ""}
+            ${entry.styleSets.length ? '<span class="badge badge--soft">4 estilos</span>' : ""}
+            ${entry.spriteApproximate ? '<span class="badge badge--warn">Sprite aproximado</span>' : ""}
+            ${pick ? `<span class="badge badge--picked">Elegido por ${escapeHTML(buyer?.name || "—")}</span>` : '<span class="badge badge--ok">Disponible</span>'}
+          </div>
+          <div class="detail__types">${entry.types.map((typeId) => typeTag(typeId)).join("")}</div>
+        </div>
+      </div>
+      <dl class="detail__facts">
+        <div class="detail__fact"><dt>Precio</dt><dd><strong>${entry.price}</strong> pts</dd></div>
+        <div class="detail__fact"><dt>Orden</dt><dd>#${entry.order}</dd></div>
+        <div class="detail__fact"><dt>Especie base</dt><dd>${escapeHTML(entry.baseSpecies)}</dd></div>
+        <div class="detail__fact"><dt>Búsqueda</dt><dd>${escapeHTML(entry.aliases.slice(0, 5).join(", ") || "—")}</dd></div>
+        ${styles}
+      </dl>
+      ${entry.spriteApproximate ? '<p class="form-hint">Esta Mega custom no tiene sprite oficial; se usa el más cercano.</p>' : ""}
+      <div class="detail__actions">
+        ${canPick ? `<button class="btn btn--primary btn--small" type="button" data-action="pick" data-id="${escapeHTML(entry.id)}">${icon("plus")} Elegir</button>` : ""}
+        <button class="btn btn--ghost btn--small" type="button" data-action="fav" data-id="${escapeHTML(entry.id)}" aria-pressed="${isFavorite}"${canFavorite ? "" : " disabled"}>
+          ${icon("star")} ${isFavorite ? "Quitar de favoritos" : "Añadir a favoritos"}
+        </button>
+      </div>
+    </div>
+  `;
+  S.modalKind = "detail";
+  openModal({ title: "Ficha", body: detail, actions: [], wide: false });
+  if (keepScroll) window.setTimeout(() => $("#modal-body")?.scrollTo?.(0, 0), 0);
+}
+
+function openTeamDetail(participantId) {
+  const team = getTeam(participantId);
+  const config = settings();
+  const complete = team.count === config.rounds;
+  const budgetOk = team.spent >= config.minSpend && team.spent <= config.budget;
+  S.modalKind = "team";
+  openModal({
+    title: `Equipo de ${team.participant.name}`,
+    wide: true,
+    body: `
+      <div class="team-detail">
+        <div class="team-detail__summary">
+          <span>${team.count} de ${config.rounds} Pokémon</span>
+          <span>${team.spent} pts gastados</span>
+          <span class="badge ${complete && budgetOk ? "badge--ok" : "badge--warn"}">${complete && budgetOk ? "Válido" : "Revisar"}</span>
+        </div>
+        <ol class="roster">
+          ${team.picks.map((pick) => `
+            <li class="roster__row">
+              <span class="roster__sprite">${pick.entry.sprite ? `<img src="${escapeHTML(pick.entry.sprite)}" alt="" width="27" height="27">` : entrySprite(pick.entry, { decorative: true })}</span>
+              <span class="roster__main">
+                <span class="roster__name">${escapeHTML(pick.entry.name)}</span>
+                <span class="roster__types">${typeDots(pick.entry)}</span>
+              </span>
+              <span class="roster__price">${pick.price} pts</span>
+            </li>
+          `).join("") || '<li class="rail-empty">Sin picks todavía.</li>'}
+        </ol>
+        <p class="form-hint">${complete ? "" : `Faltan ${config.rounds - team.count} Pokémon. `}${budgetOk ? "" : `Gasto fuera del rango ${config.minSpend}–${config.budget}. `}Los avisos no bloquean la edición del admin.</p>
+      </div>
+    `,
+    actions: [
+      ...(S.isAdmin && S.league.status === "final" ? [{
+        label: "Editar equipo",
+        variant: "primary",
+        onClick: () => { closeModal(); openTeamEditor(participantId); },
+      }] : []),
+      { label: "Cerrar", variant: "ghost", action: "close" },
+    ],
+  });
+}
+
+function openTeamEditor(participantId) {
+  if (!S.isAdmin || S.league?.status !== "final") return;
+  const team = getTeam(participantId);
+  S.editor = {
+    participantId,
+    query: "",
+    selected: new Set(team.picks.map((pick) => pick.leagueEntryId).filter(Boolean)),
+  };
+  S.modalKind = "editor";
+  openModal({
+    title: `Editar equipo de ${team.participant.name}`,
+    wide: true,
+    body: '<div id="team-editor"></div>',
+    actions: [
+      { label: "Cancelar", variant: "ghost", action: "close" },
+      {
+        label: "Guardar equipo",
+        variant: "primary",
+        onClick: saveTeamEditor,
+      },
+    ],
+  });
+  renderTeamEditor();
+}
+
+function renderTeamEditor() {
+  const root = $("#team-editor");
+  if (!root || !S.editor) return;
+  const config = settings();
+  const selected = [...S.editor.selected]
+    .map((leagueEntryId) => getLeagueEntry(leagueEntryId))
+    .filter(Boolean)
+    .sort((a, b) => a.order - b.order);
+  const total = selected.reduce((sum, entry) => sum + entry.price, 0);
+  const warnings = [];
+  if (selected.length !== config.rounds) warnings.push(`El equipo tiene ${selected.length} de ${config.rounds} Pokémon.`);
+  if (total < config.minSpend || total > config.budget) warnings.push(`El gasto es ${total} pts; debe quedar entre ${config.minSpend} y ${config.budget}.`);
+
+  root.innerHTML = `
+    <div class="editor-summary">
+      <span><strong>${selected.length}</strong> / ${config.rounds} Pokémon</span>
+      <span><strong>${total}</strong> pts</span>
+      <span class="badge ${warnings.length ? "badge--warn" : "badge--ok"}">${warnings.length ? "Con avisos" : "Válido"}</span>
+    </div>
+    ${warnings.length ? `<div class="editor-warnings">${warnings.map((warning) => `<p>${icon("alert")} ${escapeHTML(warning)}</p>`).join("")}</div>` : ""}
+    <div class="editor-columns">
+      <section class="editor-panel">
+        <h3>Equipo</h3>
+        <ol class="editor-selected">
+          ${selected.length ? selected.map((entry) => `
+            <li class="editor-row">
+              <span class="editor-row__main"><strong>${escapeHTML(entry.name)}</strong><span>${entry.price} pts · ${escapeHTML(typeNames(entry))}</span></span>
+              <button class="icon-btn" type="button" data-action="editor-toggle" data-id="${escapeHTML(entry.leagueEntryId)}" aria-label="Quitar ${escapeHTML(entry.name)}">${icon("close")}</button>
+            </li>
+          `).join("") : '<li class="rail-empty">Sin Pokémon. Busca a la derecha para añadir.</li>'}
+        </ol>
+      </section>
+      <section class="editor-panel">
+        <h3>Añadir</h3>
+        <label class="search" style="margin-bottom:10px">
+          <span class="sr-only">Buscar Pokémon para el equipo</span>
+          ${icon("search", "search__icon")}
+          <input id="editor-search" type="search" placeholder="Buscar por nombre o tipo…" value="${escapeHTML(S.editor.query)}" autocomplete="off">
+        </label>
+        <div id="editor-results" class="editor-results"></div>
+      </section>
+    </div>
+  `;
+  renderTeamEditorResults();
+  $("#editor-search")?.addEventListener("input", (event) => {
+    S.editor.query = event.target.value;
+    renderTeamEditorResults();
+  });
+}
+
+function renderTeamEditorResults() {
+  const root = $("#editor-results");
+  if (!root || !S.editor) return;
+  const query = normalizeSearch(S.editor.query);
+  const team = getTeam(S.editor.participantId);
+  const selected = S.editor.selected;
+  const otherPicks = new Map(
+    S.picks
+      .filter((pick) => pick.participantId !== S.editor.participantId)
+      .map((pick) => [pick.leagueEntryId, pick]),
+  );
+  const results = S.entries
+    .filter((entry) => !query || entry.haystack.includes(query))
+    .filter((entry) => !otherPicks.has(entry.leagueEntryId))
+    .slice(0, 80);
+
+  root.innerHTML = results.length ? results.map((entry) => {
+    const isSelected = selected.has(entry.leagueEntryId);
+    const isOther = Boolean(otherPicks.get(entry.leagueEntryId));
+    const atLimit = !isSelected && selected.size >= settings().rounds;
+    return `
+      <div class="editor-result${isSelected ? " is-selected" : ""}">
+        <span class="editor-result__main">
+          <strong>${escapeHTML(entry.name)}</strong>
+          <span>${entry.price} pts · ${escapeHTML(typeNames(entry))}${isOther ? " · ya elegido" : ""}</span>
+        </span>
+        <button class="icon-btn" type="button" data-action="editor-toggle" data-id="${escapeHTML(entry.leagueEntryId)}" aria-label="${isSelected ? "Quitar" : "Añadir"} ${escapeHTML(entry.name)}"${isOther || atLimit ? " disabled" : ""}>
+          ${icon(isSelected ? "close" : "plus")}
+        </button>
+      </div>
+    `;
+  }).join("") : '<p class="rail-empty">Sin resultados.</p>';
+}
+
+async function saveTeamEditor() {
+  if (!S.editor) return;
+  try {
+    const { data, error } = await supabase.rpc("edit_team", {
+      p_league_id: S.league.id,
+      p_participant_id: S.editor.participantId,
+      p_league_entry_ids: [...S.editor.selected],
+    });
+    if (error) throw error;
+    const warnings = Array.isArray(data?.warnings) ? data.warnings : [];
+    closeModal();
+    await refresh();
+    showToast(warnings.length ? `Equipo guardado con ${warnings.length} aviso(s).` : "Equipo guardado.");
+  } catch (error) {
+    showToast(errorMessage(error));
+  }
+}
+
+function showToast(message, { actionLabel = null, onAction = null, duration = 6500 } = {}) {
+  const region = $("#toasts");
+  if (!region) return;
+  const toast = document.createElement("div");
+  toast.className = "toast";
+  const text = document.createElement("p");
+  text.className = "toast__text";
+  text.textContent = message;
+  toast.appendChild(text);
+  if (actionLabel && typeof onAction === "function") {
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "toast__action";
+    action.textContent = actionLabel;
+    action.addEventListener("click", () => {
+      removeToast(toast);
+      onAction();
+    });
+    toast.appendChild(action);
+  }
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "toast__close";
+  close.setAttribute("aria-label", "Cerrar aviso");
+  close.innerHTML = icon("close");
+  close.addEventListener("click", () => removeToast(toast));
+  toast.appendChild(close);
+  region.appendChild(toast);
+  window.setTimeout(() => removeToast(toast), duration);
+}
+
+function removeToast(toast) {
+  if (!toast || !toast.isConnected) return;
+  toast.classList.add("is-leaving");
+  window.setTimeout(() => toast.remove(), 180);
+}
+
+function errorMessage(error) {
+  const message = error?.message || error?.error_description || String(error || "Error desconocido.");
+  if (/Invalid login credentials/i.test(message)) return "Usuario/email o contraseña incorrectos.";
+  if (/duplicate key/i.test(message) && /picks/i.test(message)) return "Ese pick ya se estaba registrando. Se recargó la liga.";
+  if (/JWT|token/i.test(message) && !/secreto/i.test(message)) return "La sesión del admin caducó. Vuelve a entrar.";
+  return message;
+}
+
+/* --------------------------------------------------------------------------
+   Acciones de interfaz
+   -------------------------------------------------------------------------- */
+
+async function handleAction(action, element, event) {
+  if (!action) return;
+  const id = element?.dataset?.id || null;
+
+  if (action === "detail") {
+    event?.preventDefault();
+    openEntryDetail(id);
+  } else if (action === "pick") {
+    event?.preventDefault();
+    openPickDialog(id);
+  } else if (action === "fav") {
+    event?.preventDefault();
+    toggleFavorite(id);
+  } else if (action === "availability") {
+    S.filters.availability = element.dataset.value;
+    S.limit = 60;
+    renderPoolAndCounts();
+  } else if (action === "type") {
+    const typeId = element.dataset.type;
+    const index = S.filters.types.indexOf(typeId);
+    if (index >= 0) S.filters.types.splice(index, 1);
+    else S.filters.types.push(typeId);
+    S.limit = 60;
+    renderPoolAndCounts();
+  } else if (action === "type-any") {
+    S.filters.types = [];
+    S.limit = 60;
+    renderPoolAndCounts();
+  } else if (action === "toggle-favorites") {
+    S.filters.favoritesOnly = !S.filters.favoritesOnly;
+    S.limit = 60;
+    renderPoolAndCounts();
+  } else if (action === "load-more") {
+    S.limit += 60;
+    renderPoolAndCounts();
+  } else if (action === "clear-filters") {
+    clearFilters({ focus: true });
+  } else if (action === "toggle-filters") {
+    S.filterDeckOpen = !S.filterDeckOpen;
+    const deck = $("#filter-deck");
+    const toggle = $("#filter-toggle");
+    if (deck) deck.dataset.open = String(S.filterDeckOpen);
+    if (toggle) toggle.setAttribute("aria-expanded", String(S.filterDeckOpen));
+  } else if (action === "clear-favorites") {
+    clearFavorites();
+  } else if (action === "copy-invite") {
+    const ok = await copyText(inviteUrl());
+    showToast(ok ? "Enlace copiado." : "No se pudo copiar el enlace. Selecciónalo a mano.");
+  } else if (action === "copy-secret") {
+    const ok = await copyText(element.dataset.secret || "");
+    showToast(ok ? "Secreto copiado." : "No se pudo copiar. Selecciónalo a mano.");
+  } else if (action === "copy-recovery") {
+    const ok = await copyText(element.dataset.url || "");
+    showToast(ok ? "Enlace de recuperación copiado." : "No se pudo copiar. Selecciónalo a mano.");
+  } else if (action === "regen-invite") {
+    openConfirm({
+      title: "Regenerar enlace",
+      body: "<p>El enlace anterior dejará de funcionar de inmediato. Los participantes que ya están dentro conservan su plaza.</p>",
+      confirmLabel: "Regenerar enlace",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          const { data, error } = await supabase.rpc("regenerate_invite_token", { p_league_id: S.league.id });
+          if (error) throw error;
+          closeModal();
+          await refresh();
+          if (data?.token) {
+            const url = `${window.location.origin}${window.location.pathname}?token=${data.token}`;
+            openSecretDialog("Enlace nuevo", url, "El enlace anterior ya no vale. Comparte este.");
+          } else {
+            showToast("Enlace regenerado.");
+          }
+        } catch (error) {
+          closeModal();
+          showToast(errorMessage(error));
+        }
+      },
+    });
+  } else if (action === "start-draft") {
+    openStartDraftDialog();
+  } else if (action === "toggle-pause") {
+    if (!S.league) return;
+    try {
+      const { error } = await supabase.rpc("set_pause", {
+        p_league_id: S.league.id,
+        p_paused: !S.league.paused,
+      });
+      if (error) throw error;
+      await refresh();
+      showToast(S.league?.paused ? "Draft pausado." : "Draft reanudado.");
+    } catch (error) {
+      showToast(errorMessage(error));
+    }
+  } else if (action === "undo") {
+    openUndoDialog();
+  } else if (action === "remove-pick") {
+    openRemovePickDialog(id);
+  } else if (action === "archive") {
+    openArchiveDialog();
+  } else if (action === "new-league") {
+    openNewLeagueDialog();
+  } else if (action === "reset-draft") {
+    openResetDialog("draft");
+  } else if (action === "reset-tournament") {
+    openResetDialog("tournament");
+  } else if (action === "rename-participant") {
+    openRenameParticipantDialog(id);
+  } else if (action === "remove-participant") {
+    openRemoveParticipantDialog(id);
+  } else if (action === "regen-secret") {
+    openRegenerateSecretDialog(id);
+  } else if (action === "self-rename") {
+    openSelfRenameDialog();
+  } else if (action === "focus-pool") {
+    if (S.view !== "draft") {
+      navigate("draft");
+      window.setTimeout(() => {
+        $("#search-input")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        $("#search-input")?.focus({ preventScroll: true });
+      }, 80);
+    } else {
+      $("#search-input")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("#search-input")?.focus({ preventScroll: true });
+    }
+  } else if (action === "view-team") {
+    openTeamDetail(id);
+  } else if (action === "edit-team") {
+    openTeamEditor(id);
+  } else if (action === "editor-toggle") {
+    if (!S.editor) return;
+    const leagueEntryId = element.dataset.id;
+    if (S.editor.selected.has(leagueEntryId)) {
+      S.editor.selected.delete(leagueEntryId);
+    } else {
+      if (S.editor.selected.size >= settings().rounds) {
+        showToast(`Un equipo no puede tener más de ${settings().rounds} entradas.`);
+        return;
+      }
+      S.editor.selected.add(leagueEntryId);
+    }
+    renderTeamEditor();
+  } else if (action === "logout") {
+    await supabase.auth.signOut();
+    await refreshAuth();
+    S.isAdmin = false;
+    if (S.view === "admin") navigate("draft");
+    else render();
+    showToast("Sesión cerrada.");
+  } else if (action === "retry") {
+    if (!supabase && CONFIGURED) {
+      window.location.reload();
+      return;
+    }
+    renderLoading();
+    await refresh();
+  }
+}
+
+function openSelfRenameDialog() {
+  if (!S.identity || !S.league) return;
+  if (S.league.status !== "registration") {
+    showToast("El nombre ya está bloqueado desde que empezó el draft.");
+    return;
+  }
+  const participant = S.participants.find((item) => item.id === S.identity.participantId);
+  if (!participant) {
+    showToast("Tu plaza ya no existe en esta liga.");
+    return;
+  }
+  openPrompt({
+    title: "Cambiar tu nombre",
+    label: "Nombre visible",
+    value: participant.name,
+    onSubmit: async (value) => {
+      const clean = cleanName(value);
+      if (clean.length < 2 || clean.length > 100) return "El nombre debe tener entre 2 y 100 caracteres.";
+      try {
+        const { error } = await supabase.rpc("rename_participant", {
+          p_league_id: S.league.id,
+          p_participant_id: S.identity.participantId,
+          p_secret: S.identity.secret,
+          p_name: clean,
+        });
+        if (error) throw error;
+        saveIdentity({ ...S.identity, name: clean });
+        closeModal();
+        await refresh();
+        showToast("Nombre actualizado.");
+        return null;
+      } catch (error) {
+        return errorMessage(error);
+      }
+    },
+  });
+}
+
+async function handleRecover(form) {
+  const input = form.querySelector("#recover-secret");
+  const errorNode = form.querySelector("[data-recover-error]");
+  const button = form.querySelector("button[type=submit]");
+  const secret = input.value.trim();
+
+  if (!secret) {
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = "Pega el secreto que te dio el admin.";
+    }
+    input.focus();
+    return;
+  }
+  if (errorNode) errorNode.hidden = true;
+  if (button) button.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc("restore_participant", { p_secret: secret });
+    if (error) throw error;
+    saveIdentity({
+      leagueId: data.league_id,
+      participantId: data.participant_id,
+      name: data.name,
+      secret,
+    });
+    storageRemove(STORAGE.invite);
+    S.inviteToken = null;
+    S.recoverSecret = "";
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/recover`);
+    showToast(`Acceso restaurado como ${data.name}.`);
+    window.location.hash = "#/draft";
+  } catch (error) {
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = errorMessage(error);
+    }
+    input.focus();
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function handleJoin(form) {
+  if (!S.inviteToken) {
+    showToast("La inscripción es por invitación.");
+    return;
+  }
+  const input = form.querySelector("#join-name");
+  const errorNode = form.querySelector("[data-join-error]");
+  const clean = cleanName(input.value);
+  if (clean.length < 2 || clean.length > 100) {
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = "El nombre debe tener entre 2 y 100 caracteres.";
+    }
+    input.focus();
+    return;
+  }
+  if (errorNode) errorNode.hidden = true;
+  const button = form.querySelector("button[type=submit]");
+  if (button) button.disabled = true;
+  try {
+    const { data, error } = await supabase.rpc("join_draft", {
+      p_token: S.inviteToken,
+      p_name: clean,
+    });
+    if (error) throw error;
+    saveIdentity({
+      leagueId: data.league_id,
+      participantId: data.participant_id,
+      name: data.name,
+      secret: data.secret,
+    });
+    storageRemove(STORAGE.invite);
+    S.inviteToken = null;
+    await refresh();
+    showToast(`Ya estás dentro, ${data.name}.`);
+  } catch (error) {
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = errorMessage(error);
+    }
+    input.focus();
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function handleLogin(form) {
+  const identifier = form.querySelector("#login-user").value.trim();
+  const password = form.querySelector("#login-password").value;
+  const errorNode = form.querySelector("[data-login-error]");
+  const button = form.querySelector("button[type=submit]");
+  if (!identifier || !password) {
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = "Rellena usuario/email y contraseña.";
+    }
+    return;
+  }
+  const email = identifier.includes("@")
+    ? identifier
+    : String(CONFIG.adminEmail || "").trim();
+  if (!email) {
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = "Escribe el email del admin o configura adminEmail en config.js.";
+    }
+    return;
+  }
+  if (button) button.disabled = true;
+  try {
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await refreshAuth();
+    if (!S.isAdmin) {
+      throw new Error("Esta cuenta no está autorizada como admin. Añádela a la tabla admins.");
+    }
+    await refresh();
+    showToast("Sesión de admin iniciada.");
+  } catch (error) {
+    if (errorNode) {
+      errorNode.hidden = false;
+      errorNode.textContent = errorMessage(error);
+    }
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Tiempo real
+   -------------------------------------------------------------------------- */
+
+async function syncRealtime() {
+  const route = parseRoute();
+  if (route.view === "archive" || !S.league || S.league.status === "archived") {
+    if (channel) {
+      await supabase.removeChannel(channel);
+      channel = null;
+      channelLeagueId = null;
+    }
+    return;
+  }
+  if (channel && channelLeagueId === S.league.id) return;
+  if (channel) {
+    await supabase.removeChannel(channel);
+    channel = null;
+  }
+  channelLeagueId = S.league.id;
+  channel = supabase.channel(`league:${S.league.id}`);
+  const tables = ["leagues", "participants", "picks", "history", "league_order", "penalty_queue"];
+  for (const table of tables) {
+    channel.on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table,
+        filter: table === "leagues" ? `id=eq.${S.league.id}` : `league_id=eq.${S.league.id}`,
+      },
+      () => scheduleRefresh(),
+    );
+  }
+  channel.subscribe((status) => {
+    if (status === "SUBSCRIBED") {
+      S.online = true;
+      updateBanner();
+    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      S.online = false;
+      updateBanner();
+    }
+  });
+}
+
+function scheduleRefresh() {
+  window.clearTimeout(realtimeTimer);
+  realtimeTimer = window.setTimeout(() => {
+    refresh();
+  }, 160);
+}
+
+/* --------------------------------------------------------------------------
+   Eventos y arranque
+   -------------------------------------------------------------------------- */
+
+function bindEvents() {
+  const main = $("#main");
+  main?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    handleAction(button.dataset.action, button, event);
+  });
+
+  $("#modal")?.addEventListener("click", (event) => {
+    const closeTrigger = event.target.closest("[data-modal-close]");
+    if (closeTrigger && $("#modal").contains(closeTrigger)) {
+      closeModal();
+      return;
+    }
+    const actionButton = event.target.closest("[data-action]");
+    if (actionButton) handleAction(actionButton.dataset.action, actionButton, event);
+    if (event.target === $("#modal")) closeModal();
+  });
+
+  $("#modal")?.addEventListener("close", () => {
+    document.body.classList.remove("is-locked");
+    const callback = S.modalOnClose;
+    S.modalOnClose = null;
+    S.modalKind = null;
+    if (typeof callback === "function") callback();
+    if (S.lastFocus && typeof S.lastFocus.focus === "function") {
+      S.lastFocus.focus({ preventScroll: true });
+    }
+    S.lastFocus = null;
+  });
+
+  main?.addEventListener("input", (event) => {
+    if (event.target.id === "search-input") {
+      S.filters.query = event.target.value;
+      S.limit = 60;
+      window.clearTimeout(searchTimer);
+      searchTimer = window.setTimeout(() => renderPoolAndCounts(), 110);
+    } else if (event.target.id === "recover-secret") {
+      S.recoverSecret = event.target.value;
+    }
+  });
+
+  main?.addEventListener("change", (event) => {
+    if (event.target.id === "filter-mega") {
+      S.filters.mega = event.target.value;
+      S.limit = 60;
+      renderPoolAndCounts();
+    } else if (event.target.id === "filter-price") {
+      S.filters.price = event.target.value;
+      S.limit = 60;
+      renderPoolAndCounts();
+    } else if (event.target.id === "filter-sort") {
+      S.filters.sort = event.target.value;
+      S.limit = 60;
+      renderPoolAndCounts();
+    } else if (event.target.matches("[data-fav-sort]")) {
+      S.favoriteSort = event.target.value;
+      commitFavoriteSort();
+      renderPoolAndCounts();
+      $("[data-fav-sort]")?.focus({ preventScroll: true });
+    }
+  });
+
+  main?.addEventListener("submit", (event) => {
+    if (event.target.id === "login-form") {
+      event.preventDefault();
+      handleLogin(event.target);
+    } else if (event.target.id === "join-form") {
+      event.preventDefault();
+      handleJoin(event.target);
+    } else if (event.target.id === "recover-form") {
+      event.preventDefault();
+      handleRecover(event.target);
+    }
+  });
+
+  document.addEventListener("error", (event) => {
+    const image = event.target;
+    if (!(image instanceof HTMLImageElement)) return;
+    const disc = image.closest(".sprite-disc");
+    if (!disc) return;
+    const initial = disc.dataset.initial || "?";
+    image.remove();
+    disc.classList.add("sprite-disc--missing");
+    disc.dataset.initial = initial;
+  }, true);
+
+  main?.addEventListener("pointerdown", startFavoriteDrag);
+  document.addEventListener("pointermove", updateFavoriteDrag, { passive: false });
+  document.addEventListener("pointerup", () => endFavoriteDrag(true));
+  document.addEventListener("pointercancel", () => endFavoriteDrag(false));
+
+  document.addEventListener("keydown", (event) => {
+    const dragHandle = event.target.closest?.("[data-fav-drag]");
+    if (dragHandle && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      moveFavoriteBy(dragHandle.dataset.favDrag, event.key === "ArrowUp" ? -1 : 1);
+      return;
+    }
+    const tag = document.activeElement?.tagName?.toLowerCase();
+    const editing = ["input", "textarea", "select"].includes(tag);
+    if (event.key === "/" && !editing && !$("#modal")?.open) {
+      event.preventDefault();
+      $("#search-input")?.focus();
+    }
+  });
+
+  $("#identity-chip")?.addEventListener("click", () => {
+    if (!S.league) return;
+    if (S.league.status === "registration") openSelfRenameDialog();
+    else {
+      const participant = S.participants.find((item) => isOwnParticipant(item.id));
+      showToast(participant ? `Estás dentro como ${participant.name}. El nombre queda bloqueado durante el draft.` : "No estás dentro de esta liga.");
+    }
+  });
+
+  window.addEventListener("hashchange", () => {
+    S.view = parseRoute().view;
+    closeModal();
+    renderLoading();
+    window.scrollTo(0, 0);
+    refresh();
+  });
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === STORAGE.favorites) {
+      S.favorites = loadFavorites();
+      if (["draft", "teams"].includes(S.view)) render();
+    } else if (event.key === STORAGE.favoriteSort) {
+      S.favoriteSort = loadFavoriteSort();
+      if (S.view === "draft") render();
+    } else if (event.key === STORAGE.identity) {
+      S.identity = loadIdentity();
+      render();
+    }
+  });
+
+  window.addEventListener("online", () => {
+    S.online = true;
+    updateBanner();
+    refresh();
+  });
+
+  window.addEventListener("offline", () => {
+    S.online = false;
+    updateBanner();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && CONFIGURED) refresh();
+  });
+}
+
+async function boot() {
+  S.favorites = loadFavorites();
+  S.favoriteSort = loadFavoriteSort();
+  S.identity = loadIdentity();
+
+  const url = new URL(window.location.href);
+  const token = url.searchParams.get("token");
+  if (token !== null) {
+    S.inviteToken = token;
+    storageSet(STORAGE.invite, token);
+    url.searchParams.delete("token");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  } else {
+    S.inviteToken = storageGet(STORAGE.invite);
+  }
+
+  const [routeHash, routeQuery = ""] = window.location.hash.split("?");
+  if (routeHash === "#/recover") {
+    const secret = new URLSearchParams(routeQuery).get("secret");
+    if (secret) S.recoverSecret = secret;
+    if (routeQuery) {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#/recover`);
+    }
+  }
+
+  bindEvents();
+
+  try {
+    await loadCatalog();
+  } catch (error) {
+    S.error = error;
+    renderErrorPage(error);
+    return;
+  }
+
+  if (!CONFIGURED) {
+    render();
+    return;
+  }
+
+  try {
+    const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
+    supabase = createClient(CONFIG.supabaseUrl, CONFIG.supabaseAnonKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+      },
+    });
+  } catch (error) {
+    S.error = new Error(`No se pudo cargar el SDK de Supabase. Comprueba la conexión. (${error.message})`);
+    renderErrorPage(S.error);
+    return;
+  }
+
+  supabase.auth.onAuthStateChange(() => {
+    window.setTimeout(async () => {
+      await refreshAuth();
+      await refresh();
+    }, 0);
+  });
+
+  await refreshAuth();
+  await refresh();
+}
+
+boot();

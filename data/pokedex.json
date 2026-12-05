@@ -1,0 +1,6786 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "dataVersion": "2026-12-05",
+    "product": "Draft Nacional Dobles",
+    "format": "National Dex Doubles",
+    "source": "init/lista_pokemon.xlsx",
+    "spriteSource": "https://play.pokemonshowdown.com/sprites/gen5/",
+    "entryCount": 430,
+    "megaCount": 68,
+    "typeCount": 18,
+    "minParticipants": 8,
+    "maxParticipants": 38,
+    "recommendedMaxParticipants": 16,
+    "rounds": 10,
+    "budget": 120,
+    "minSpend": 100
+  },
+  "types": [
+    {
+      "id": "Normal",
+      "name": "Normal",
+      "color": "#8B8B72",
+      "ink": "#4E4E3E"
+    },
+    {
+      "id": "Fire",
+      "name": "Fuego",
+      "color": "#E05A2B",
+      "ink": "#8F2E12"
+    },
+    {
+      "id": "Water",
+      "name": "Agua",
+      "color": "#3C7DC4",
+      "ink": "#1F4F82"
+    },
+    {
+      "id": "Electric",
+      "name": "Eléctrico",
+      "color": "#D9A300",
+      "ink": "#7A5B00"
+    },
+    {
+      "id": "Grass",
+      "name": "Planta",
+      "color": "#5C9B45",
+      "ink": "#356128"
+    },
+    {
+      "id": "Ice",
+      "name": "Hielo",
+      "color": "#58B7C8",
+      "ink": "#266A76"
+    },
+    {
+      "id": "Fighting",
+      "name": "Lucha",
+      "color": "#C04A32",
+      "ink": "#7C291A"
+    },
+    {
+      "id": "Poison",
+      "name": "Veneno",
+      "color": "#9853A8",
+      "ink": "#5F2D6A"
+    },
+    {
+      "id": "Ground",
+      "name": "Tierra",
+      "color": "#B48643",
+      "ink": "#6B4D19"
+    },
+    {
+      "id": "Flying",
+      "name": "Volador",
+      "color": "#7189CB",
+      "ink": "#3E5187"
+    },
+    {
+      "id": "Psychic",
+      "name": "Psíquico",
+      "color": "#D1507F",
+      "ink": "#892D50"
+    },
+    {
+      "id": "Bug",
+      "name": "Bicho",
+      "color": "#8A9B31",
+      "ink": "#525D17"
+    },
+    {
+      "id": "Rock",
+      "name": "Roca",
+      "color": "#A18B55",
+      "ink": "#65552B"
+    },
+    {
+      "id": "Ghost",
+      "name": "Fantasma",
+      "color": "#665E9E",
+      "ink": "#3C3567"
+    },
+    {
+      "id": "Dragon",
+      "name": "Dragón",
+      "color": "#5068CE",
+      "ink": "#2B3C88"
+    },
+    {
+      "id": "Dark",
+      "name": "Siniestro",
+      "color": "#66534A",
+      "ink": "#3D302A"
+    },
+    {
+      "id": "Steel",
+      "name": "Acero",
+      "color": "#748896",
+      "ink": "#40515D"
+    },
+    {
+      "id": "Fairy",
+      "name": "Hada",
+      "color": "#CB639F",
+      "ink": "#893661"
+    }
+  ],
+  "entries": [
+    {
+      "id": "magearna",
+      "name": "Magearna",
+      "order": 1,
+      "price": 45,
+      "types": [
+        "Steel",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Magearna",
+      "aliases": [],
+      "sprite": "assets/sprites/magearna.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "garchomp",
+      "name": "Garchomp",
+      "order": 2,
+      "price": 25,
+      "types": [
+        "Dragon",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Garchomp",
+      "aliases": [],
+      "sprite": "assets/sprites/garchomp.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mamoswine",
+      "name": "Mamoswine",
+      "order": 3,
+      "price": 17,
+      "types": [
+        "Ice",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mamoswine",
+      "aliases": [],
+      "sprite": "assets/sprites/mamoswine.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "krokorok",
+      "name": "Krokorok",
+      "order": 4,
+      "price": 5,
+      "types": [
+        "Ground",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Krokorok",
+      "aliases": [
+        "Krokoroc"
+      ],
+      "sprite": "assets/sprites/krokorok.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "bidoof",
+      "name": "Bidoof",
+      "order": 5,
+      "price": 69,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Bidoof",
+      "aliases": [
+        "Beeduf"
+      ],
+      "sprite": "assets/sprites/bidoof.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "genesect",
+      "name": "Genesect",
+      "order": 6,
+      "price": 23,
+      "types": [
+        "Bug",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Genesect",
+      "aliases": [],
+      "sprite": "assets/sprites/genesect.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "blaziken",
+      "name": "Blaziken",
+      "order": 7,
+      "price": 17,
+      "types": [
+        "Fire",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Blaziken",
+      "aliases": [],
+      "sprite": "assets/sprites/blaziken.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "loudred",
+      "name": "Loudred",
+      "order": 8,
+      "price": 4,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Loudred",
+      "aliases": [],
+      "sprite": "assets/sprites/loudred.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "garchomp-mega-z",
+      "name": "Garchomp-Mega-Z",
+      "order": 9,
+      "price": 33,
+      "types": [
+        "Dragon"
+      ],
+      "isMega": true,
+      "baseSpecies": "Garchomp",
+      "aliases": [
+        "Garchomp-Z",
+        "Mega Garchomp Z"
+      ],
+      "sprite": "assets/sprites/garchomp-mega.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "raichu-mega-y",
+      "name": "Raichu-Mega-Y",
+      "order": 10,
+      "price": 28,
+      "types": [
+        "Electric"
+      ],
+      "isMega": true,
+      "baseSpecies": "Raichu",
+      "aliases": [
+        "Raichu-Y",
+        "Mega Raichu Y"
+      ],
+      "sprite": "assets/sprites/raichu.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "arcanine",
+      "name": "Arcanine",
+      "order": 11,
+      "price": 16,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Arcanine",
+      "aliases": [],
+      "sprite": "assets/sprites/arcanine.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "crustle",
+      "name": "Crustle",
+      "order": 12,
+      "price": 5,
+      "types": [
+        "Bug",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Crustle",
+      "aliases": [],
+      "sprite": "assets/sprites/crustle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "floette-mega",
+      "name": "Floette-Mega",
+      "order": 13,
+      "price": 33,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": true,
+      "baseSpecies": "Floette",
+      "aliases": [
+        "Mega Floette",
+        "Floette"
+      ],
+      "sprite": "assets/sprites/floette-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "heatran",
+      "name": "Heatran",
+      "order": 14,
+      "price": 26,
+      "types": [
+        "Fire",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Heatran",
+      "aliases": [],
+      "sprite": "assets/sprites/heatran.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "arcanine-hisui",
+      "name": "Arcanine-Hisui",
+      "order": 15,
+      "price": 18,
+      "types": [
+        "Fire",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Arcanine",
+      "aliases": [],
+      "sprite": "assets/sprites/arcanine-hisui.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kingler",
+      "name": "Kingler",
+      "order": 16,
+      "price": 4,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kingler",
+      "aliases": [],
+      "sprite": "assets/sprites/kingler.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "heatran-mega",
+      "name": "Heatran-Mega",
+      "order": 17,
+      "price": 35,
+      "types": [
+        "Fire",
+        "Steel"
+      ],
+      "isMega": true,
+      "baseSpecies": "Heatran",
+      "aliases": [
+        "Mega Heatran",
+        "Heatran"
+      ],
+      "sprite": "assets/sprites/heatran-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kingambit",
+      "name": "Kingambit",
+      "order": 18,
+      "price": 27,
+      "types": [
+        "Dark",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kingambit",
+      "aliases": [],
+      "sprite": "assets/sprites/kingambit.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "talonflame",
+      "name": "Talonflame",
+      "order": 19,
+      "price": 17,
+      "types": [
+        "Fire",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Talonflame",
+      "aliases": [],
+      "sprite": "assets/sprites/talonflame.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "abomasnow-mega",
+      "name": "Abomasnow-Mega",
+      "order": 20,
+      "price": 7,
+      "types": [
+        "Grass",
+        "Ice"
+      ],
+      "isMega": true,
+      "baseSpecies": "Abomasnow",
+      "aliases": [
+        "Mega Abomasnow",
+        "Abomasnow"
+      ],
+      "sprite": "assets/sprites/abomasnow-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "charizard-mega-y",
+      "name": "Charizard-Mega-Y",
+      "order": 21,
+      "price": 32,
+      "types": [
+        "Fire",
+        "Flying"
+      ],
+      "isMega": true,
+      "baseSpecies": "Charizard",
+      "aliases": [
+        "Charizard-Y",
+        "Mega Charizard Y"
+      ],
+      "sprite": "assets/sprites/charizard-megay.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gengar-mega",
+      "name": "Gengar-Mega",
+      "order": 22,
+      "price": 26,
+      "types": [
+        "Ghost",
+        "Poison"
+      ],
+      "isMega": true,
+      "baseSpecies": "Gengar",
+      "aliases": [
+        "Mega Gengar",
+        "Gengar"
+      ],
+      "sprite": "assets/sprites/gengar-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "torkoal",
+      "name": "Torkoal",
+      "order": 23,
+      "price": 19,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Torkoal",
+      "aliases": [],
+      "sprite": "assets/sprites/torkoal.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "golem",
+      "name": "Golem",
+      "order": 24,
+      "price": 7,
+      "types": [
+        "Rock",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Golem",
+      "aliases": [],
+      "sprite": "assets/sprites/golem.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ursaluna-bloodmoon",
+      "name": "Ursaluna-Bloodmoon",
+      "order": 25,
+      "price": 33,
+      "types": [
+        "Ground",
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ursaluna",
+      "aliases": [
+        "Ursaluna-BM"
+      ],
+      "sprite": "assets/sprites/ursaluna-bloodmoon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "alakazam-mega",
+      "name": "Alakazam-Mega",
+      "order": 26,
+      "price": 22,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Alakazam",
+      "aliases": [
+        "Mega Alakazam",
+        "Alakazam"
+      ],
+      "sprite": "assets/sprites/alakazam-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gardevoir",
+      "name": "Gardevoir",
+      "order": 27,
+      "price": 16,
+      "types": [
+        "Psychic",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gardevoir",
+      "aliases": [],
+      "sprite": "assets/sprites/gardevoir.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "omastar",
+      "name": "Omastar",
+      "order": 28,
+      "price": 5,
+      "types": [
+        "Rock",
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Omastar",
+      "aliases": [],
+      "sprite": "assets/sprites/omastar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "staraptor-mega",
+      "name": "Staraptor-Mega",
+      "order": 29,
+      "price": 31,
+      "types": [
+        "Fighting",
+        "Flying"
+      ],
+      "isMega": true,
+      "baseSpecies": "Staraptor",
+      "aliases": [
+        "Starraptor-Mega",
+        "Mega Staraptor",
+        "Staraptor"
+      ],
+      "sprite": "assets/sprites/staraptor.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "dragonite",
+      "name": "Dragonite",
+      "order": 30,
+      "price": 25,
+      "types": [
+        "Dragon",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dragonite",
+      "aliases": [],
+      "sprite": "assets/sprites/dragonite.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "raichu-alola",
+      "name": "Raichu-Alola",
+      "order": 31,
+      "price": 16,
+      "types": [
+        "Electric",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Raichu",
+      "aliases": [],
+      "sprite": "assets/sprites/raichu-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lapras",
+      "name": "Lapras",
+      "order": 32,
+      "price": 6,
+      "types": [
+        "Water",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Lapras",
+      "aliases": [],
+      "sprite": "assets/sprites/lapras.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "palkia",
+      "name": "Palkia",
+      "order": 33,
+      "price": 32,
+      "types": [
+        "Water",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Palkia",
+      "aliases": [],
+      "sprite": "assets/sprites/palkia.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "blastoise-mega",
+      "name": "Blastoise-Mega",
+      "order": 34,
+      "price": 26,
+      "types": [
+        "Water"
+      ],
+      "isMega": true,
+      "baseSpecies": "Blastoise",
+      "aliases": [
+        "Mega Blastoise",
+        "Blastoise"
+      ],
+      "sprite": "assets/sprites/blastoise-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gyarados",
+      "name": "Gyarados",
+      "order": 35,
+      "price": 18,
+      "types": [
+        "Water",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gyarados",
+      "aliases": [],
+      "sprite": "assets/sprites/gyarados.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "hypno",
+      "name": "Hypno",
+      "order": 36,
+      "price": 4,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Hypno",
+      "aliases": [],
+      "sprite": "assets/sprites/hypno.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "reshiram",
+      "name": "Reshiram",
+      "order": 37,
+      "price": 33,
+      "types": [
+        "Dragon",
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Reshiram",
+      "aliases": [],
+      "sprite": "assets/sprites/reshiram.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "baxcalibur-mega",
+      "name": "Baxcalibur-Mega",
+      "order": 38,
+      "price": 27,
+      "types": [
+        "Dragon",
+        "Ice"
+      ],
+      "isMega": true,
+      "baseSpecies": "Baxcalibur",
+      "aliases": [
+        "Mega Baxcalibur",
+        "Baxcalibur"
+      ],
+      "sprite": "assets/sprites/baxcalibur-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "excadrill-mega",
+      "name": "Excadrill-Mega",
+      "order": 39,
+      "price": 17,
+      "types": [
+        "Ground",
+        "Steel"
+      ],
+      "isMega": true,
+      "baseSpecies": "Excadrill",
+      "aliases": [
+        "Mega Excadrill",
+        "Excadrill"
+      ],
+      "sprite": "assets/sprites/excadrill-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "quagsire",
+      "name": "Quagsire",
+      "order": 40,
+      "price": 6,
+      "types": [
+        "Water",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Quagsire",
+      "aliases": [],
+      "sprite": "assets/sprites/quagsire.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "latios-mega",
+      "name": "Latios-Mega",
+      "order": 41,
+      "price": 32,
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Latios",
+      "aliases": [
+        "Mega Latios",
+        "Latios"
+      ],
+      "sprite": "assets/sprites/latios-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "baxcalibur",
+      "name": "Baxcalibur",
+      "order": 42,
+      "price": 27,
+      "types": [
+        "Dragon",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Baxcalibur",
+      "aliases": [],
+      "sprite": "assets/sprites/baxcalibur.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "regigigas",
+      "name": "Regigigas",
+      "order": 43,
+      "price": 19,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Regigigas",
+      "aliases": [],
+      "sprite": "assets/sprites/regigigas.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "haunter",
+      "name": "Haunter",
+      "order": 44,
+      "price": 6,
+      "types": [
+        "Ghost",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Haunter",
+      "aliases": [],
+      "sprite": "assets/sprites/haunter.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "latias-mega",
+      "name": "Latias-Mega",
+      "order": 45,
+      "price": 31,
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Latias",
+      "aliases": [
+        "Mega Latias",
+        "Latias"
+      ],
+      "sprite": "assets/sprites/latias-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "metagross-mega",
+      "name": "Metagross-Mega",
+      "order": 46,
+      "price": 24,
+      "types": [
+        "Steel",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Metagross",
+      "aliases": [
+        "Mega Metagross",
+        "Metagross"
+      ],
+      "sprite": "assets/sprites/metagross-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "scizor",
+      "name": "Scizor",
+      "order": 47,
+      "price": 18,
+      "types": [
+        "Bug",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Scizor",
+      "aliases": [],
+      "sprite": "assets/sprites/scizor.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kingdra",
+      "name": "Kingdra",
+      "order": 48,
+      "price": 9,
+      "types": [
+        "Water",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kingdra",
+      "aliases": [],
+      "sprite": "assets/sprites/kingdra.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "diancie-mega",
+      "name": "Diancie-Mega",
+      "order": 49,
+      "price": 32,
+      "types": [
+        "Rock",
+        "Fairy"
+      ],
+      "isMega": true,
+      "baseSpecies": "Diancie",
+      "aliases": [
+        "Diance-M",
+        "Mega Diancie",
+        "Diancie"
+      ],
+      "sprite": "assets/sprites/diancie-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lucario-mega-z",
+      "name": "Lucario-Mega-Z",
+      "order": 50,
+      "price": 27,
+      "types": [
+        "Fighting",
+        "Steel"
+      ],
+      "isMega": true,
+      "baseSpecies": "Lucario",
+      "aliases": [
+        "Lucario-Y",
+        "Mega Lucario Z",
+        "Lucario Z"
+      ],
+      "sprite": "assets/sprites/lucario-mega.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "starmie-mega",
+      "name": "Starmie-Mega",
+      "order": 51,
+      "price": 17,
+      "types": [
+        "Water",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Starmie",
+      "aliases": [
+        "Mega Starmie",
+        "Starmie"
+      ],
+      "sprite": "assets/sprites/starmie-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "golem-alola",
+      "name": "Golem-Alola",
+      "order": 52,
+      "price": 5,
+      "types": [
+        "Rock",
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Golem",
+      "aliases": [],
+      "sprite": "assets/sprites/golem-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tatsugiri-mega",
+      "name": "Tatsugiri-Mega",
+      "order": 53,
+      "price": 30,
+      "types": [
+        "Dragon",
+        "Water"
+      ],
+      "isMega": true,
+      "baseSpecies": "Tatsugiri",
+      "aliases": [
+        "Tatsuguiri-m",
+        "Mega Tatsugiri",
+        "Tatsugiri"
+      ],
+      "sprite": "assets/sprites/tatsugiri.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "golisopod-mega",
+      "name": "Golisopod-Mega",
+      "order": 54,
+      "price": 27,
+      "types": [
+        "Bug",
+        "Steel"
+      ],
+      "isMega": true,
+      "baseSpecies": "Golisopod",
+      "aliases": [
+        "Mega Golisopod",
+        "Golisopod"
+      ],
+      "sprite": "assets/sprites/golisopod-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pelipper",
+      "name": "Pelipper",
+      "order": 55,
+      "price": 19,
+      "types": [
+        "Water",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pelipper",
+      "aliases": [],
+      "sprite": "assets/sprites/pelipper.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tentacruel",
+      "name": "Tentacruel",
+      "order": 56,
+      "price": 4,
+      "types": [
+        "Water",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tentacruel",
+      "aliases": [],
+      "sprite": "assets/sprites/tentacruel.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "archaludon",
+      "name": "Archaludon",
+      "order": 57,
+      "price": 30,
+      "types": [
+        "Steel",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Archaludon",
+      "aliases": [
+        "Arcaloudon"
+      ],
+      "sprite": "assets/sprites/archaludon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sneasler",
+      "name": "Sneasler",
+      "order": 58,
+      "price": 27,
+      "types": [
+        "Fighting",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sneasler",
+      "aliases": [],
+      "sprite": "assets/sprites/sneasler.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "snorlax",
+      "name": "Snorlax",
+      "order": 59,
+      "price": 16,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Snorlax",
+      "aliases": [],
+      "sprite": "assets/sprites/snorlax.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dugtrio",
+      "name": "Dugtrio",
+      "order": 60,
+      "price": 6,
+      "types": [
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dugtrio",
+      "aliases": [],
+      "sprite": "assets/sprites/dugtrio.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dialga",
+      "name": "Dialga",
+      "order": 61,
+      "price": 30,
+      "types": [
+        "Steel",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dialga",
+      "aliases": [],
+      "sprite": "assets/sprites/dialga.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ursaluna",
+      "name": "Ursaluna",
+      "order": 62,
+      "price": 28,
+      "types": [
+        "Ground",
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ursaluna",
+      "aliases": [],
+      "sprite": "assets/sprites/ursaluna.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "raichu-mega-x",
+      "name": "Raichu-Mega-X",
+      "order": 63,
+      "price": 18,
+      "types": [
+        "Electric"
+      ],
+      "isMega": true,
+      "baseSpecies": "Raichu",
+      "aliases": [
+        "Raichu-X",
+        "Mega Raichu X"
+      ],
+      "sprite": "assets/sprites/raichu.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "ivysaur",
+      "name": "Ivysaur",
+      "order": 64,
+      "price": 4,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ivysaur",
+      "aliases": [],
+      "sprite": "assets/sprites/ivysaur.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "regieleki",
+      "name": "Regieleki",
+      "order": 65,
+      "price": 29,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Regieleki",
+      "aliases": [],
+      "sprite": "assets/sprites/regieleki.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sableye-mega",
+      "name": "Sableye-Mega",
+      "order": 66,
+      "price": 16,
+      "types": [
+        "Dark",
+        "Ghost"
+      ],
+      "isMega": true,
+      "baseSpecies": "Sableye",
+      "aliases": [
+        "Mega Sableye",
+        "Sableye"
+      ],
+      "sprite": "assets/sprites/sableye-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "raichu",
+      "name": "Raichu",
+      "order": 67,
+      "price": 5,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Raichu",
+      "aliases": [],
+      "sprite": "assets/sprites/raichu.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "basculegion",
+      "name": "Basculegion",
+      "order": 68,
+      "price": 27,
+      "types": [
+        "Water",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Basculegion",
+      "aliases": [],
+      "sprite": "assets/sprites/basculegion.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "weezing-galar",
+      "name": "Weezing-Galar",
+      "order": 69,
+      "price": 19,
+      "types": [
+        "Poison",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Weezing",
+      "aliases": [],
+      "sprite": "assets/sprites/weezing-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sandslash-alola",
+      "name": "Sandslash-Alola",
+      "order": 70,
+      "price": 6,
+      "types": [
+        "Ice",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sandslash",
+      "aliases": [
+        "Sandlash-Alola"
+      ],
+      "sprite": "assets/sprites/sandslash-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "landorus-therian",
+      "name": "Landorus-Therian",
+      "order": 71,
+      "price": 25,
+      "types": [
+        "Ground",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Landorus",
+      "aliases": [
+        "Landourus-T"
+      ],
+      "sprite": "assets/sprites/landorus-therian.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "deoxys-defense",
+      "name": "Deoxys-Defense",
+      "order": 72,
+      "price": 19,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Deoxys",
+      "aliases": [],
+      "sprite": "assets/sprites/deoxys-defense.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sandslash",
+      "name": "Sandslash",
+      "order": 73,
+      "price": 7,
+      "types": [
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sandslash",
+      "aliases": [
+        "Sandlash"
+      ],
+      "sprite": "assets/sprites/sandslash.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tyranitar-mega",
+      "name": "Tyranitar-Mega",
+      "order": 74,
+      "price": 27,
+      "types": [
+        "Rock",
+        "Dark"
+      ],
+      "isMega": true,
+      "baseSpecies": "Tyranitar",
+      "aliases": [
+        "Mega Tyranitar",
+        "Tyranitar"
+      ],
+      "sprite": "assets/sprites/tyranitar-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "absol-mega",
+      "name": "Absol-Mega",
+      "order": 75,
+      "price": 16,
+      "types": [
+        "Dark"
+      ],
+      "isMega": true,
+      "baseSpecies": "Absol",
+      "aliases": [
+        "Mega Absol",
+        "Absol"
+      ],
+      "sprite": "assets/sprites/absol-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "golduck",
+      "name": "Golduck",
+      "order": 76,
+      "price": 7,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Golduck",
+      "aliases": [],
+      "sprite": "assets/sprites/golduck.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "swampert-mega",
+      "name": "Swampert-Mega",
+      "order": 77,
+      "price": 24,
+      "types": [
+        "Water",
+        "Ground"
+      ],
+      "isMega": true,
+      "baseSpecies": "Swampert",
+      "aliases": [
+        "Mega Swampert",
+        "Swampert"
+      ],
+      "sprite": "assets/sprites/swampert-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "venusaur-mega",
+      "name": "Venusaur-Mega",
+      "order": 78,
+      "price": 19,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": true,
+      "baseSpecies": "Venusaur",
+      "aliases": [
+        "Mega Venusaur",
+        "Venusaur"
+      ],
+      "sprite": "assets/sprites/venusaur-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pidgeot-mega",
+      "name": "Pidgeot-Mega",
+      "order": 79,
+      "price": 9,
+      "types": [
+        "Normal",
+        "Flying"
+      ],
+      "isMega": true,
+      "baseSpecies": "Pidgeot",
+      "aliases": [
+        "Mega Pidgeot",
+        "Pidgeot"
+      ],
+      "sprite": "assets/sprites/pidgeot-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "registeel",
+      "name": "Registeel",
+      "order": 80,
+      "price": 22,
+      "types": [
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Registeel",
+      "aliases": [],
+      "sprite": "assets/sprites/registeel.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "slaking",
+      "name": "Slaking",
+      "order": 81,
+      "price": 16,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Slaking",
+      "aliases": [],
+      "sprite": "assets/sprites/slaking.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "machoke",
+      "name": "Machoke",
+      "order": 82,
+      "price": 3,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Machoke",
+      "aliases": [],
+      "sprite": "assets/sprites/machoke.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "palafin",
+      "name": "Palafin",
+      "order": 83,
+      "price": 21,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Palafin",
+      "aliases": [],
+      "sprite": "assets/sprites/palafin.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "marowak-alola",
+      "name": "Marowak-Alola",
+      "order": 84,
+      "price": 17,
+      "types": [
+        "Fire",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Marowak",
+      "aliases": [],
+      "sprite": "assets/sprites/marowak-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "wartortle",
+      "name": "Wartortle",
+      "order": 85,
+      "price": 1,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Wartortle",
+      "aliases": [],
+      "sprite": "assets/sprites/wartortle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "farigiraf",
+      "name": "Farigiraf",
+      "order": 86,
+      "price": 23,
+      "types": [
+        "Normal",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Farigiraf",
+      "aliases": [],
+      "sprite": "assets/sprites/farigiraf.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "grimmsnarl",
+      "name": "Grimmsnarl",
+      "order": 87,
+      "price": 19,
+      "types": [
+        "Dark",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Grimmsnarl",
+      "aliases": [],
+      "sprite": "assets/sprites/grimmsnarl.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "shuckle",
+      "name": "Shuckle",
+      "order": 88,
+      "price": 1,
+      "types": [
+        "Bug",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Shuckle",
+      "aliases": [],
+      "sprite": "assets/sprites/shuckle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "latios",
+      "name": "Latios",
+      "order": 89,
+      "price": 24,
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Latios",
+      "aliases": [],
+      "sprite": "assets/sprites/latios.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "whimsicott",
+      "name": "Whimsicott",
+      "order": 90,
+      "price": 19,
+      "types": [
+        "Grass",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Whimsicott",
+      "aliases": [],
+      "sprite": "assets/sprites/whimsicott.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "golbat",
+      "name": "Golbat",
+      "order": 91,
+      "price": 3,
+      "types": [
+        "Poison",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Golbat",
+      "aliases": [],
+      "sprite": "assets/sprites/golbat.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "indeedee-f",
+      "name": "Indeedee-F",
+      "order": 92,
+      "price": 23,
+      "types": [
+        "Psychic",
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Indeedee",
+      "aliases": [
+        "Indedee"
+      ],
+      "sprite": "assets/sprites/indeedee-f.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "metagross",
+      "name": "Metagross",
+      "order": 93,
+      "price": 17,
+      "types": [
+        "Steel",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Metagross",
+      "aliases": [],
+      "sprite": "assets/sprites/metagross.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gloom",
+      "name": "Gloom",
+      "order": 94,
+      "price": 3,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gloom",
+      "aliases": [],
+      "sprite": "assets/sprites/gloom.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "golurk-mega",
+      "name": "Golurk-Mega",
+      "order": 95,
+      "price": 24,
+      "types": [
+        "Ground",
+        "Ghost"
+      ],
+      "isMega": true,
+      "baseSpecies": "Golurk",
+      "aliases": [
+        "Mega Golurk",
+        "Golurk"
+      ],
+      "sprite": "assets/sprites/golurk-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kleavor",
+      "name": "Kleavor",
+      "order": 96,
+      "price": 16,
+      "types": [
+        "Bug",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kleavor",
+      "aliases": [],
+      "sprite": "assets/sprites/kleavor.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "graveler",
+      "name": "Graveler",
+      "order": 97,
+      "price": 5,
+      "types": [
+        "Rock",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Graveler",
+      "aliases": [],
+      "sprite": "assets/sprites/graveler.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "darmanitan-galar",
+      "name": "Darmanitan-Galar",
+      "order": 98,
+      "price": 23,
+      "types": [
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Darmanitan",
+      "aliases": [],
+      "sprite": "assets/sprites/darmanitan-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sylveon",
+      "name": "Sylveon",
+      "order": 99,
+      "price": 19,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sylveon",
+      "aliases": [],
+      "sprite": "assets/sprites/sylveon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "thwackey",
+      "name": "Thwackey",
+      "order": 100,
+      "price": 6,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Thwackey",
+      "aliases": [],
+      "sprite": "assets/sprites/thwackey.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mawile-mega",
+      "name": "Mawile-Mega",
+      "order": 101,
+      "price": 21,
+      "types": [
+        "Steel",
+        "Fairy"
+      ],
+      "isMega": true,
+      "baseSpecies": "Mawile",
+      "aliases": [
+        "Mega Mawile",
+        "Mawile"
+      ],
+      "sprite": "assets/sprites/mawile-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "enamorus-therian",
+      "name": "Enamorus-Therian",
+      "order": 102,
+      "price": 17,
+      "types": [
+        "Fairy",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Enamorus",
+      "aliases": [],
+      "sprite": "assets/sprites/enamorus-therian.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gabite",
+      "name": "Gabite",
+      "order": 103,
+      "price": 1,
+      "types": [
+        "Dragon",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gabite",
+      "aliases": [],
+      "sprite": "assets/sprites/gabite.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "incineroar",
+      "name": "Incineroar",
+      "order": 104,
+      "price": 29,
+      "types": [
+        "Fire",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Incineroar",
+      "aliases": [],
+      "sprite": "assets/sprites/incineroar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lycanroc-dusk",
+      "name": "Lycanroc-Dusk",
+      "order": 105,
+      "price": 16,
+      "types": [
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Lycanroc",
+      "aliases": [],
+      "sprite": "assets/sprites/lycanroc-dusk.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pidgeot",
+      "name": "Pidgeot",
+      "order": 106,
+      "price": 2,
+      "types": [
+        "Normal",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pidgeot",
+      "aliases": [],
+      "sprite": "assets/sprites/pidgeot.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "articuno-galar",
+      "name": "Articuno-Galar",
+      "order": 107,
+      "price": 26,
+      "types": [
+        "Psychic",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Articuno",
+      "aliases": [],
+      "sprite": "assets/sprites/articuno-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "indeedee-m",
+      "name": "Indeedee-M",
+      "order": 108,
+      "price": 18,
+      "types": [
+        "Psychic",
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Indeedee",
+      "aliases": [
+        "Indeedee-Male"
+      ],
+      "sprite": "assets/sprites/indeedee.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "aurorus",
+      "name": "Aurorus",
+      "order": 109,
+      "price": 3,
+      "types": [
+        "Rock",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Aurorus",
+      "aliases": [],
+      "sprite": "assets/sprites/aurorus.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "steelix-mega",
+      "name": "Steelix-Mega",
+      "order": 110,
+      "price": 23,
+      "types": [
+        "Steel",
+        "Ground"
+      ],
+      "isMega": true,
+      "baseSpecies": "Steelix",
+      "aliases": [
+        "Mega Steelix",
+        "Steelix"
+      ],
+      "sprite": "assets/sprites/steelix-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "celebi",
+      "name": "Celebi",
+      "order": 111,
+      "price": 17,
+      "types": [
+        "Psychic",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Celebi",
+      "aliases": [],
+      "sprite": "assets/sprites/celebi.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "poliwrath",
+      "name": "Poliwrath",
+      "order": 112,
+      "price": 8,
+      "types": [
+        "Water",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Poliwrath",
+      "aliases": [
+        "Poliwarth"
+      ],
+      "sprite": "assets/sprites/poliwrath.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "garchomp-mega",
+      "name": "Garchomp-Mega",
+      "order": 113,
+      "price": 21,
+      "types": [
+        "Dragon",
+        "Ground"
+      ],
+      "isMega": true,
+      "baseSpecies": "Garchomp",
+      "aliases": [
+        "Mega Garchomp",
+        "Garchomp"
+      ],
+      "sprite": "assets/sprites/garchomp-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "feraligatr-mega",
+      "name": "Feraligatr-Mega",
+      "order": 114,
+      "price": 16,
+      "types": [
+        "Water",
+        "Dragon"
+      ],
+      "isMega": true,
+      "baseSpecies": "Feraligatr",
+      "aliases": [
+        "Mega Feraligatr",
+        "Feraligatr"
+      ],
+      "sprite": "assets/sprites/feraligatr-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "wobbuffet",
+      "name": "Wobbuffet",
+      "order": 115,
+      "price": 3,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Wobbuffet",
+      "aliases": [],
+      "sprite": "assets/sprites/wobbuffet.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lucario-mega",
+      "name": "Lucario-Mega",
+      "order": 116,
+      "price": 23,
+      "types": [
+        "Fighting",
+        "Steel"
+      ],
+      "isMega": true,
+      "baseSpecies": "Lucario",
+      "aliases": [
+        "Mega Lucario",
+        "Lucario"
+      ],
+      "sprite": "assets/sprites/lucario-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "garganacl",
+      "name": "Garganacl",
+      "order": 117,
+      "price": 18,
+      "types": [
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Garganacl",
+      "aliases": [],
+      "sprite": "assets/sprites/garganacl.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dodrio",
+      "name": "Dodrio",
+      "order": 118,
+      "price": 7,
+      "types": [
+        "Normal",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dodrio",
+      "aliases": [],
+      "sprite": "assets/sprites/dodrio.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "absol-mega-z",
+      "name": "Absol-Mega-Z",
+      "order": 119,
+      "price": 20,
+      "types": [
+        "Dark",
+        "Ghost"
+      ],
+      "isMega": true,
+      "baseSpecies": "Absol",
+      "aliases": [
+        "Absol-Y",
+        "Mega Absol Z",
+        "Absol Z"
+      ],
+      "sprite": "assets/sprites/absol-mega.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "manectric-mega",
+      "name": "Manectric-Mega",
+      "order": 120,
+      "price": 17,
+      "types": [
+        "Electric"
+      ],
+      "isMega": true,
+      "baseSpecies": "Manectric",
+      "aliases": [
+        "Mega Manectric",
+        "Manectric"
+      ],
+      "sprite": "assets/sprites/manectric-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "grimer-alola",
+      "name": "Grimer-Alola",
+      "order": 121,
+      "price": 7,
+      "types": [
+        "Poison",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Grimer",
+      "aliases": [
+        "Grimmer-Alola"
+      ],
+      "sprite": "assets/sprites/grimer-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rhyperior",
+      "name": "Rhyperior",
+      "order": 122,
+      "price": 22,
+      "types": [
+        "Ground",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rhyperior",
+      "aliases": [
+        "Ryhperior"
+      ],
+      "sprite": "assets/sprites/rhyperior.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dusclops",
+      "name": "Dusclops",
+      "order": 123,
+      "price": 18,
+      "types": [
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dusclops",
+      "aliases": [],
+      "sprite": "assets/sprites/dusclops.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rapidash",
+      "name": "Rapidash",
+      "order": 124,
+      "price": 4,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rapidash",
+      "aliases": [],
+      "sprite": "assets/sprites/rapidash.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "volcarona",
+      "name": "Volcarona",
+      "order": 125,
+      "price": 21,
+      "types": [
+        "Bug",
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Volcarona",
+      "aliases": [],
+      "sprite": "assets/sprites/volcarona.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "azumarill",
+      "name": "Azumarill",
+      "order": 126,
+      "price": 16,
+      "types": [
+        "Water",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Azumarill",
+      "aliases": [],
+      "sprite": "assets/sprites/azumarill.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rapidash-galar",
+      "name": "Rapidash-Galar",
+      "order": 127,
+      "price": 4,
+      "types": [
+        "Psychic",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rapidash",
+      "aliases": [],
+      "sprite": "assets/sprites/rapidash-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "aerodactyl",
+      "name": "Aerodactyl",
+      "order": 128,
+      "price": 23,
+      "types": [
+        "Rock",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Aerodactyl",
+      "aliases": [
+        "Aereodactyl"
+      ],
+      "sprite": "assets/sprites/aerodactyl.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "houndstone",
+      "name": "Houndstone",
+      "order": 129,
+      "price": 16,
+      "types": [
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Houndstone",
+      "aliases": [],
+      "sprite": "assets/sprites/houndstone.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dragonair",
+      "name": "Dragonair",
+      "order": 130,
+      "price": 5,
+      "types": [
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dragonair",
+      "aliases": [],
+      "sprite": "assets/sprites/dragonair.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "alakazam",
+      "name": "Alakazam",
+      "order": 131,
+      "price": 21,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Alakazam",
+      "aliases": [],
+      "sprite": "assets/sprites/alakazam.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "weezing",
+      "name": "Weezing",
+      "order": 132,
+      "price": 18,
+      "types": [
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Weezing",
+      "aliases": [],
+      "sprite": "assets/sprites/weezing.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "xatu",
+      "name": "Xatu",
+      "order": 133,
+      "price": 3,
+      "types": [
+        "Psychic",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Xatu",
+      "aliases": [],
+      "sprite": "assets/sprites/xatu.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dragonite-mega",
+      "name": "Dragonite-Mega",
+      "order": 134,
+      "price": 22,
+      "types": [
+        "Dragon",
+        "Flying"
+      ],
+      "isMega": true,
+      "baseSpecies": "Dragonite",
+      "aliases": [
+        "Mega Dragonite",
+        "Dragonite"
+      ],
+      "sprite": "assets/sprites/dragonite-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "glimmora-mega",
+      "name": "Glimmora-Mega",
+      "order": 135,
+      "price": 18,
+      "types": [
+        "Rock",
+        "Poison"
+      ],
+      "isMega": true,
+      "baseSpecies": "Glimmora",
+      "aliases": [
+        "Mega Glimmora",
+        "Glimmora"
+      ],
+      "sprite": "assets/sprites/glimmora-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "corsola-galar",
+      "name": "Corsola-Galar",
+      "order": 136,
+      "price": 7,
+      "types": [
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Corsola",
+      "aliases": [
+        "Crosola-Galar"
+      ],
+      "sprite": "assets/sprites/corsola-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gyarados-mega",
+      "name": "Gyarados-Mega",
+      "order": 137,
+      "price": 23,
+      "types": [
+        "Water",
+        "Dark"
+      ],
+      "isMega": true,
+      "baseSpecies": "Gyarados",
+      "aliases": [
+        "Mega Gyarados",
+        "Gyarados"
+      ],
+      "sprite": "assets/sprites/gyarados-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "meloetta",
+      "name": "Meloetta",
+      "order": 138,
+      "price": 17,
+      "types": [
+        "Normal",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Meloetta",
+      "aliases": [],
+      "sprite": "assets/sprites/meloetta.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gimmighoul",
+      "name": "Gimmighoul",
+      "order": 139,
+      "price": 3,
+      "types": [
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gimmighoul",
+      "aliases": [],
+      "sprite": "assets/sprites/gimmighoul.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gardevoir-mega",
+      "name": "Gardevoir-Mega",
+      "order": 140,
+      "price": 22,
+      "types": [
+        "Psychic",
+        "Fairy"
+      ],
+      "isMega": true,
+      "baseSpecies": "Gardevoir",
+      "aliases": [
+        "Mega Gardevoir",
+        "Gardevoir"
+      ],
+      "sprite": "assets/sprites/gardevoir-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "shedinja",
+      "name": "Shedinja",
+      "order": 141,
+      "price": 16,
+      "types": [
+        "Bug",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Shedinja",
+      "aliases": [],
+      "sprite": "assets/sprites/shedinja.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "marowak",
+      "name": "Marowak",
+      "order": 142,
+      "price": 3,
+      "types": [
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Marowak",
+      "aliases": [],
+      "sprite": "assets/sprites/marowak.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gliscor",
+      "name": "Gliscor",
+      "order": 143,
+      "price": 22,
+      "types": [
+        "Ground",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gliscor",
+      "aliases": [],
+      "sprite": "assets/sprites/gliscor.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "smeargle",
+      "name": "Smeargle",
+      "order": 144,
+      "price": 19,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Smeargle",
+      "aliases": [],
+      "sprite": "assets/sprites/smeargle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "electrode",
+      "name": "Electrode",
+      "order": 145,
+      "price": 3,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Electrode",
+      "aliases": [],
+      "sprite": "assets/sprites/electrode.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "regidrago",
+      "name": "Regidrago",
+      "order": 146,
+      "price": 23,
+      "types": [
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Regidrago",
+      "aliases": [],
+      "sprite": "assets/sprites/regidrago.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "zygarde-10",
+      "name": "Zygarde-10%",
+      "order": 147,
+      "price": 16,
+      "types": [
+        "Dragon",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Zygarde",
+      "aliases": [],
+      "sprite": "assets/sprites/zygarde-10.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "miltank",
+      "name": "Miltank",
+      "order": 148,
+      "price": 3,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Miltank",
+      "aliases": [
+        "Milktank"
+      ],
+      "sprite": "assets/sprites/miltank.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "charizard-mega-x",
+      "name": "Charizard-Mega-X",
+      "order": 149,
+      "price": 20,
+      "types": [
+        "Fire",
+        "Dragon"
+      ],
+      "isMega": true,
+      "baseSpecies": "Charizard",
+      "aliases": [
+        "Charizard-X",
+        "Mega Charizard X"
+      ],
+      "sprite": "assets/sprites/charizard-megax.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kangaskhan-mega",
+      "name": "Kangaskhan-Mega",
+      "order": 150,
+      "price": 18,
+      "types": [
+        "Normal"
+      ],
+      "isMega": true,
+      "baseSpecies": "Kangaskhan",
+      "aliases": [
+        "Mega Kangaskhan",
+        "Kangaskhan"
+      ],
+      "sprite": "assets/sprites/kangaskhan-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pachirisu",
+      "name": "Pachirisu",
+      "order": 151,
+      "price": 4,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pachirisu",
+      "aliases": [],
+      "sprite": "assets/sprites/pachirisu.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tapu-bulu",
+      "name": "Tapu Bulu",
+      "order": 152,
+      "price": 23,
+      "types": [
+        "Grass",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tapu Bulu",
+      "aliases": [],
+      "sprite": "assets/sprites/tapubulu.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "chansey",
+      "name": "Chansey",
+      "order": 153,
+      "price": 17,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Chansey",
+      "aliases": [],
+      "sprite": "assets/sprites/chansey.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "frosmoth",
+      "name": "Frosmoth",
+      "order": 154,
+      "price": 7,
+      "types": [
+        "Ice",
+        "Bug"
+      ],
+      "isMega": false,
+      "baseSpecies": "Frosmoth",
+      "aliases": [],
+      "sprite": "assets/sprites/frosmoth.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tapu-fini",
+      "name": "Tapu Fini",
+      "order": 155,
+      "price": 22,
+      "types": [
+        "Water",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tapu Fini",
+      "aliases": [],
+      "sprite": "assets/sprites/tapufini.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "escavalier",
+      "name": "Escavalier",
+      "order": 156,
+      "price": 17,
+      "types": [
+        "Bug",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Escavalier",
+      "aliases": [],
+      "sprite": "assets/sprites/escavalier.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "spiritomb",
+      "name": "Spiritomb",
+      "order": 157,
+      "price": 5,
+      "types": [
+        "Ghost",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Spiritomb",
+      "aliases": [
+        "Spiritromb"
+      ],
+      "sprite": "assets/sprites/spiritomb.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gholdengo",
+      "name": "Gholdengo",
+      "order": 158,
+      "price": 25,
+      "types": [
+        "Steel",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gholdengo",
+      "aliases": [],
+      "sprite": "assets/sprites/gholdengo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lopunny-mega",
+      "name": "Lopunny-Mega",
+      "order": 159,
+      "price": 18,
+      "types": [
+        "Normal",
+        "Fighting"
+      ],
+      "isMega": true,
+      "baseSpecies": "Lopunny",
+      "aliases": [
+        "Mega Lopunny",
+        "Lopunny"
+      ],
+      "sprite": "assets/sprites/lopunny-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "persian",
+      "name": "Persian",
+      "order": 160,
+      "price": 3,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Persian",
+      "aliases": [],
+      "sprite": "assets/sprites/persian.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "espathra",
+      "name": "Espathra",
+      "order": 161,
+      "price": 23,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Espathra",
+      "aliases": [
+        "Spathra"
+      ],
+      "sprite": "assets/sprites/espathra.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "terapagos",
+      "name": "Terapagos",
+      "order": 162,
+      "price": 17,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Terapagos",
+      "aliases": [],
+      "sprite": "assets/sprites/terapagos.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sigilyph",
+      "name": "Sigilyph",
+      "order": 163,
+      "price": 8,
+      "types": [
+        "Psychic",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sigilyph",
+      "aliases": [],
+      "sprite": "assets/sprites/sigilyph.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "altaria-mega",
+      "name": "Altaria-Mega",
+      "order": 164,
+      "price": 21,
+      "types": [
+        "Dragon",
+        "Fairy"
+      ],
+      "isMega": true,
+      "baseSpecies": "Altaria",
+      "aliases": [
+        "Mega Altaria",
+        "Altaria"
+      ],
+      "sprite": "assets/sprites/altaria-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "barraskewda",
+      "name": "Barraskewda",
+      "order": 165,
+      "price": 18,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Barraskewda",
+      "aliases": [],
+      "sprite": "assets/sprites/barraskewda.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rotom-fan",
+      "name": "Rotom-Fan",
+      "order": 166,
+      "price": 7,
+      "types": [
+        "Electric",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rotom",
+      "aliases": [],
+      "sprite": "assets/sprites/rotom-fan.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "scovillain-mega",
+      "name": "Scovillain-Mega",
+      "order": 167,
+      "price": 21,
+      "types": [
+        "Grass",
+        "Fire"
+      ],
+      "isMega": true,
+      "baseSpecies": "Scovillain",
+      "aliases": [
+        "Scovillan-Mega",
+        "Mega Scovillain",
+        "Scovillain"
+      ],
+      "sprite": "assets/sprites/scovillain.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "meowstic-mega",
+      "name": "Meowstic-Mega",
+      "order": 168,
+      "price": 18,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Meowstic",
+      "aliases": [
+        "Meowstick-Mega",
+        "Mega Meowstic",
+        "Meowstic"
+      ],
+      "sprite": "assets/sprites/meowstic.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "leavanny",
+      "name": "Leavanny",
+      "order": 169,
+      "price": 4,
+      "types": [
+        "Bug",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Leavanny",
+      "aliases": [],
+      "sprite": "assets/sprites/leavanny.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dragapult",
+      "name": "Dragapult",
+      "order": 170,
+      "price": 24,
+      "types": [
+        "Dragon",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dragapult",
+      "aliases": [],
+      "sprite": "assets/sprites/dragapult.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "suicune",
+      "name": "Suicune",
+      "order": 171,
+      "price": 19,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Suicune",
+      "aliases": [],
+      "sprite": "assets/sprites/suicune.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "octillery",
+      "name": "Octillery",
+      "order": 172,
+      "price": 3,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Octillery",
+      "aliases": [],
+      "sprite": "assets/sprites/octillery.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "enamorus",
+      "name": "Enamorus",
+      "order": 173,
+      "price": 22,
+      "types": [
+        "Fairy",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Enamorus",
+      "aliases": [],
+      "sprite": "assets/sprites/enamorus.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "skarmory-mega",
+      "name": "Skarmory-Mega",
+      "order": 174,
+      "price": 17,
+      "types": [
+        "Steel",
+        "Flying"
+      ],
+      "isMega": true,
+      "baseSpecies": "Skarmory",
+      "aliases": [
+        "Mega Skarmory",
+        "Skarmory"
+      ],
+      "sprite": "assets/sprites/skarmory-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mandibuzz",
+      "name": "Mandibuzz",
+      "order": 175,
+      "price": 6,
+      "types": [
+        "Dark",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mandibuzz",
+      "aliases": [],
+      "sprite": "assets/sprites/mandibuzz.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sinistcha",
+      "name": "Sinistcha",
+      "order": 176,
+      "price": 24,
+      "types": [
+        "Grass",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sinistcha",
+      "aliases": [],
+      "sprite": "assets/sprites/sinistcha.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "maushold",
+      "name": "Maushold",
+      "order": 177,
+      "price": 19,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Maushold",
+      "aliases": [],
+      "sprite": "assets/sprites/maushold.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sudowoodo",
+      "name": "Sudowoodo",
+      "order": 178,
+      "price": 1,
+      "types": [
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sudowoodo",
+      "aliases": [],
+      "sprite": "assets/sprites/sudowoodo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "solgaleo",
+      "name": "Solgaleo",
+      "order": 179,
+      "price": 23,
+      "types": [
+        "Psychic",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Solgaleo",
+      "aliases": [],
+      "sprite": "assets/sprites/solgaleo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rotom-mow",
+      "name": "Rotom-Mow",
+      "order": 180,
+      "price": 16,
+      "types": [
+        "Electric",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rotom",
+      "aliases": [
+        "Rotom-Cortacesped"
+      ],
+      "sprite": "assets/sprites/rotom-mow.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "starmie",
+      "name": "Starmie",
+      "order": 181,
+      "price": 4,
+      "types": [
+        "Water",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Starmie",
+      "aliases": [],
+      "sprite": "assets/sprites/starmie.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tyranitar",
+      "name": "Tyranitar",
+      "order": 182,
+      "price": 24,
+      "types": [
+        "Rock",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tyranitar",
+      "aliases": [],
+      "sprite": "assets/sprites/tyranitar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "corviknight",
+      "name": "Corviknight",
+      "order": 183,
+      "price": 19,
+      "types": [
+        "Flying",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Corviknight",
+      "aliases": [],
+      "sprite": "assets/sprites/corviknight.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "banette",
+      "name": "Banette",
+      "order": 184,
+      "price": 4,
+      "types": [
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Banette",
+      "aliases": [
+        "Bannette"
+      ],
+      "sprite": "assets/sprites/banette.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dondozo",
+      "name": "Dondozo",
+      "order": 185,
+      "price": 26,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dondozo",
+      "aliases": [],
+      "sprite": "assets/sprites/dondozo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "duraludon",
+      "name": "Duraludon",
+      "order": 186,
+      "price": 17,
+      "types": [
+        "Steel",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Duraludon",
+      "aliases": [],
+      "sprite": "assets/sprites/duraludon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "torracat",
+      "name": "Torracat",
+      "order": 187,
+      "price": 6,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Torracat",
+      "aliases": [],
+      "sprite": "assets/sprites/torracat.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "excadrill",
+      "name": "Excadrill",
+      "order": 188,
+      "price": 21,
+      "types": [
+        "Ground",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Excadrill",
+      "aliases": [],
+      "sprite": "assets/sprites/excadrill.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lucario",
+      "name": "Lucario",
+      "order": 189,
+      "price": 16,
+      "types": [
+        "Fighting",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Lucario",
+      "aliases": [],
+      "sprite": "assets/sprites/lucario.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "chatot",
+      "name": "Chatot",
+      "order": 190,
+      "price": 9,
+      "types": [
+        "Normal",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Chatot",
+      "aliases": [],
+      "sprite": "assets/sprites/chatot.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "aegislash",
+      "name": "Aegislash",
+      "order": 191,
+      "price": 20,
+      "types": [
+        "Steel",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Aegislash",
+      "aliases": [],
+      "sprite": "assets/sprites/aegislash.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "oranguru",
+      "name": "Oranguru",
+      "order": 192,
+      "price": 18,
+      "types": [
+        "Normal",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Oranguru",
+      "aliases": [],
+      "sprite": "assets/sprites/oranguru.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ribombee",
+      "name": "Ribombee",
+      "order": 193,
+      "price": 8,
+      "types": [
+        "Bug",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ribombee",
+      "aliases": [
+        "Rimbombee"
+      ],
+      "sprite": "assets/sprites/ribombee.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "froslass-mega",
+      "name": "Froslass-Mega",
+      "order": 194,
+      "price": 22,
+      "types": [
+        "Ice",
+        "Ghost"
+      ],
+      "isMega": true,
+      "baseSpecies": "Froslass",
+      "aliases": [
+        "Mega Froslass",
+        "Froslass"
+      ],
+      "sprite": "assets/sprites/froslass-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kommo-o",
+      "name": "Kommo-o",
+      "order": 195,
+      "price": 18,
+      "types": [
+        "Dragon",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kommo-o",
+      "aliases": [],
+      "sprite": "assets/sprites/kommoo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "galvantula",
+      "name": "Galvantula",
+      "order": 196,
+      "price": 7,
+      "types": [
+        "Bug",
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Galvantula",
+      "aliases": [],
+      "sprite": "assets/sprites/galvantula.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "aggron-mega",
+      "name": "Aggron-Mega",
+      "order": 197,
+      "price": 23,
+      "types": [
+        "Steel"
+      ],
+      "isMega": true,
+      "baseSpecies": "Aggron",
+      "aliases": [
+        "Mega Aggron",
+        "Aggron"
+      ],
+      "sprite": "assets/sprites/aggron-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ceruledge",
+      "name": "Ceruledge",
+      "order": 198,
+      "price": 18,
+      "types": [
+        "Fire",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ceruledge",
+      "aliases": [],
+      "sprite": "assets/sprites/ceruledge.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "aron",
+      "name": "Aron",
+      "order": 199,
+      "price": 3,
+      "types": [
+        "Steel",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Aron",
+      "aliases": [],
+      "sprite": "assets/sprites/aron.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "glimmora",
+      "name": "Glimmora",
+      "order": 200,
+      "price": 23,
+      "types": [
+        "Rock",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Glimmora",
+      "aliases": [
+        "Glimora"
+      ],
+      "sprite": "assets/sprites/glimmora.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mimikyu",
+      "name": "Mimikyu",
+      "order": 201,
+      "price": 18,
+      "types": [
+        "Ghost",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mimikyu",
+      "aliases": [],
+      "sprite": "assets/sprites/mimikyu.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dhelmise",
+      "name": "Dhelmise",
+      "order": 202,
+      "price": 6,
+      "types": [
+        "Ghost",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dhelmise",
+      "aliases": [],
+      "sprite": "assets/sprites/dhelmise.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "annihilape",
+      "name": "Annihilape",
+      "order": 203,
+      "price": 26,
+      "types": [
+        "Fighting",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Annihilape",
+      "aliases": [
+        "Anihilape"
+      ],
+      "sprite": "assets/sprites/annihilape.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "slowbro-mega",
+      "name": "Slowbro-Mega",
+      "order": 204,
+      "price": 17,
+      "types": [
+        "Water",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Slowbro",
+      "aliases": [
+        "Mega Slowbro",
+        "Slowbro"
+      ],
+      "sprite": "assets/sprites/slowbro-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "vigoroth",
+      "name": "Vigoroth",
+      "order": 205,
+      "price": 7,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Vigoroth",
+      "aliases": [],
+      "sprite": "assets/sprites/vigoroth.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "latias",
+      "name": "Latias",
+      "order": 206,
+      "price": 22,
+      "types": [
+        "Dragon",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Latias",
+      "aliases": [],
+      "sprite": "assets/sprites/latias.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "slowbro-galar",
+      "name": "Slowbro-Galar",
+      "order": 207,
+      "price": 16,
+      "types": [
+        "Poison",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Slowbro",
+      "aliases": [],
+      "sprite": "assets/sprites/slowbro-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "avalugg-hisui",
+      "name": "Avalugg-Hisui",
+      "order": 208,
+      "price": 1,
+      "types": [
+        "Ice",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Avalugg",
+      "aliases": [
+        "Avalug-Hisui"
+      ],
+      "sprite": "assets/sprites/avalugg-hisui.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kyurem",
+      "name": "Kyurem",
+      "order": 209,
+      "price": 20,
+      "types": [
+        "Dragon",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kyurem",
+      "aliases": [],
+      "sprite": "assets/sprites/kyurem.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "slowking-galar",
+      "name": "Slowking-Galar",
+      "order": 210,
+      "price": 16,
+      "types": [
+        "Poison",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Slowking",
+      "aliases": [],
+      "sprite": "assets/sprites/slowking-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "jellicent",
+      "name": "Jellicent",
+      "order": 211,
+      "price": 6,
+      "types": [
+        "Water",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Jellicent",
+      "aliases": [
+        "Jellycent"
+      ],
+      "sprite": "assets/sprites/jellicent.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "aggron",
+      "name": "Aggron",
+      "order": 212,
+      "price": 20,
+      "types": [
+        "Steel",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Aggron",
+      "aliases": [],
+      "sprite": "assets/sprites/aggron.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "scrafty",
+      "name": "Scrafty",
+      "order": 213,
+      "price": 18,
+      "types": [
+        "Dark",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Scrafty",
+      "aliases": [],
+      "sprite": "assets/sprites/scrafty.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "doublade",
+      "name": "Doublade",
+      "order": 214,
+      "price": 3,
+      "types": [
+        "Steel",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Doublade",
+      "aliases": [],
+      "sprite": "assets/sprites/doublade.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "hydreigon",
+      "name": "Hydreigon",
+      "order": 215,
+      "price": 24,
+      "types": [
+        "Dark",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Hydreigon",
+      "aliases": [
+        "Hydregion"
+      ],
+      "sprite": "assets/sprites/hydreigon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gothitelle",
+      "name": "Gothitelle",
+      "order": 216,
+      "price": 18,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gothitelle",
+      "aliases": [],
+      "sprite": "assets/sprites/gothitelle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "wugtrio",
+      "name": "Wugtrio",
+      "order": 217,
+      "price": 4,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Wugtrio",
+      "aliases": [],
+      "sprite": "assets/sprites/wugtrio.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "delphox-mega",
+      "name": "Delphox-Mega",
+      "order": 218,
+      "price": 23,
+      "types": [
+        "Fire",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Delphox",
+      "aliases": [
+        "Mega Delphox",
+        "Delphox"
+      ],
+      "sprite": "assets/sprites/delphox-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "arctozolt",
+      "name": "Arctozolt",
+      "order": 219,
+      "price": 18,
+      "types": [
+        "Electric",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Arctozolt",
+      "aliases": [],
+      "sprite": "assets/sprites/arctozolt.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mightyena",
+      "name": "Mightyena",
+      "order": 220,
+      "price": 3,
+      "types": [
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mightyena",
+      "aliases": [
+        "Migthyena"
+      ],
+      "sprite": "assets/sprites/mightyena.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "eelektross-mega",
+      "name": "Eelektross-Mega",
+      "order": 221,
+      "price": 20,
+      "types": [
+        "Electric"
+      ],
+      "isMega": true,
+      "baseSpecies": "Eelektross",
+      "aliases": [
+        "Elektross-Mega",
+        "Mega Eelektross",
+        "Eelektross"
+      ],
+      "sprite": "assets/sprites/eelektross.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "medicham-mega",
+      "name": "Medicham-Mega",
+      "order": 222,
+      "price": 16,
+      "types": [
+        "Fighting",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Medicham",
+      "aliases": [
+        "Medichamp-Mega",
+        "Mega Medicham",
+        "Medicham"
+      ],
+      "sprite": "assets/sprites/medicham-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "eiscue",
+      "name": "Eiscue",
+      "order": 223,
+      "price": 5,
+      "types": [
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Eiscue",
+      "aliases": [],
+      "sprite": "assets/sprites/eiscue.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "keldeo",
+      "name": "Keldeo",
+      "order": 224,
+      "price": 26,
+      "types": [
+        "Water",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Keldeo",
+      "aliases": [],
+      "sprite": "assets/sprites/keldeo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "zoroark-hisui",
+      "name": "Zoroark-Hisui",
+      "order": 225,
+      "price": 16,
+      "types": [
+        "Normal",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Zoroark",
+      "aliases": [],
+      "sprite": "assets/sprites/zoroark-hisui.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "zweilous",
+      "name": "Zweilous",
+      "order": 226,
+      "price": 6,
+      "types": [
+        "Dark",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Zweilous",
+      "aliases": [],
+      "sprite": "assets/sprites/zweilous.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ogerpon-cornerstone",
+      "name": "Ogerpon-Cornerstone",
+      "order": 227,
+      "price": 24,
+      "types": [
+        "Grass",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ogerpon",
+      "aliases": [
+        "Ogerpone-Rock"
+      ],
+      "sprite": "assets/sprites/ogerpon-cornerstone.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "chandelure",
+      "name": "Chandelure",
+      "order": 228,
+      "price": 16,
+      "types": [
+        "Ghost",
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Chandelure",
+      "aliases": [],
+      "sprite": "assets/sprites/chandelure.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "linoone",
+      "name": "Linoone",
+      "order": 229,
+      "price": 3,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Linoone",
+      "aliases": [],
+      "sprite": "assets/sprites/linoone.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "armarouge",
+      "name": "Armarouge",
+      "order": 230,
+      "price": 26,
+      "types": [
+        "Fire",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Armarouge",
+      "aliases": [],
+      "sprite": "assets/sprites/armarouge.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ferrothorn",
+      "name": "Ferrothorn",
+      "order": 231,
+      "price": 17,
+      "types": [
+        "Grass",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ferrothorn",
+      "aliases": [],
+      "sprite": "assets/sprites/ferrothorn.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "emolga",
+      "name": "Emolga",
+      "order": 232,
+      "price": 4,
+      "types": [
+        "Electric",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Emolga",
+      "aliases": [],
+      "sprite": "assets/sprites/emolga.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rotom-wash",
+      "name": "Rotom-Wash",
+      "order": 233,
+      "price": 23,
+      "types": [
+        "Electric",
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rotom",
+      "aliases": [],
+      "sprite": "assets/sprites/rotom-wash.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "virizion",
+      "name": "Virizion",
+      "order": 234,
+      "price": 16,
+      "types": [
+        "Grass",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Virizion",
+      "aliases": [],
+      "sprite": "assets/sprites/virizion.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sunflora",
+      "name": "Sunflora",
+      "order": 235,
+      "price": 4,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sunflora",
+      "aliases": [
+        "Sunfloora"
+      ],
+      "sprite": "assets/sprites/sunflora.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rotom-heat",
+      "name": "Rotom-Heat",
+      "order": 236,
+      "price": 23,
+      "types": [
+        "Electric",
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rotom",
+      "aliases": [],
+      "sprite": "assets/sprites/rotom-heat.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "cobalion",
+      "name": "Cobalion",
+      "order": 237,
+      "price": 18,
+      "types": [
+        "Steel",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Cobalion",
+      "aliases": [],
+      "sprite": "assets/sprites/cobalion.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pinsir",
+      "name": "Pinsir",
+      "order": 238,
+      "price": 3,
+      "types": [
+        "Bug"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pinsir",
+      "aliases": [],
+      "sprite": "assets/sprites/pinsir.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tinkaton",
+      "name": "Tinkaton",
+      "order": 239,
+      "price": 22,
+      "types": [
+        "Fairy",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tinkaton",
+      "aliases": [],
+      "sprite": "assets/sprites/tinkaton.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "terrakion",
+      "name": "Terrakion",
+      "order": 240,
+      "price": 17,
+      "types": [
+        "Rock",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Terrakion",
+      "aliases": [],
+      "sprite": "assets/sprites/terrakion.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "claydol",
+      "name": "Claydol",
+      "order": 241,
+      "price": 3,
+      "types": [
+        "Ground",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Claydol",
+      "aliases": [],
+      "sprite": "assets/sprites/claydol.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mewtwo",
+      "name": "Mewtwo",
+      "order": 242,
+      "price": 27,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mewtwo",
+      "aliases": [],
+      "sprite": "assets/sprites/mewtwo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "primarina",
+      "name": "Primarina",
+      "order": 243,
+      "price": 19,
+      "types": [
+        "Water",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Primarina",
+      "aliases": [],
+      "sprite": "assets/sprites/primarina.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "girafarig",
+      "name": "Girafarig",
+      "order": 244,
+      "price": 3,
+      "types": [
+        "Normal",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Girafarig",
+      "aliases": [],
+      "sprite": "assets/sprites/girafarig.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "chandelure-mega",
+      "name": "Chandelure-Mega",
+      "order": 245,
+      "price": 23,
+      "types": [
+        "Ghost",
+        "Fire"
+      ],
+      "isMega": true,
+      "baseSpecies": "Chandelure",
+      "aliases": [
+        "Mega Chandelure",
+        "Chandelure"
+      ],
+      "sprite": "assets/sprites/chandelure-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "articuno",
+      "name": "Articuno",
+      "order": 246,
+      "price": 16,
+      "types": [
+        "Ice",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Articuno",
+      "aliases": [],
+      "sprite": "assets/sprites/articuno.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "bisharp",
+      "name": "Bisharp",
+      "order": 247,
+      "price": 6,
+      "types": [
+        "Dark",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Bisharp",
+      "aliases": [],
+      "sprite": "assets/sprites/bisharp.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "scrafty-mega",
+      "name": "Scrafty-Mega",
+      "order": 248,
+      "price": 21,
+      "types": [
+        "Dark",
+        "Fighting"
+      ],
+      "isMega": true,
+      "baseSpecies": "Scrafty",
+      "aliases": [
+        "Mega Scrafty",
+        "Scrafty"
+      ],
+      "sprite": "assets/sprites/scrafty.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "drednaw",
+      "name": "Drednaw",
+      "order": 249,
+      "price": 17,
+      "types": [
+        "Water",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Drednaw",
+      "aliases": [],
+      "sprite": "assets/sprites/drednaw.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "floatzel",
+      "name": "Floatzel",
+      "order": 250,
+      "price": 8,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Floatzel",
+      "aliases": [],
+      "sprite": "assets/sprites/floatzel.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "greninja-mega",
+      "name": "Greninja-Mega",
+      "order": 251,
+      "price": 22,
+      "types": [
+        "Water",
+        "Dark"
+      ],
+      "isMega": true,
+      "baseSpecies": "Greninja",
+      "aliases": [
+        "Mega Greninja",
+        "Greninja"
+      ],
+      "sprite": "assets/sprites/greninja-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "blissey",
+      "name": "Blissey",
+      "order": 252,
+      "price": 19,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Blissey",
+      "aliases": [],
+      "sprite": "assets/sprites/blissey.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "infernape",
+      "name": "Infernape",
+      "order": 253,
+      "price": 8,
+      "types": [
+        "Fire",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Infernape",
+      "aliases": [],
+      "sprite": "assets/sprites/infernape.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "salamence",
+      "name": "Salamence",
+      "order": 254,
+      "price": 25,
+      "types": [
+        "Dragon",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Salamence",
+      "aliases": [
+        "Salamance"
+      ],
+      "sprite": "assets/sprites/salamence.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "salazzle",
+      "name": "Salazzle",
+      "order": 255,
+      "price": 16,
+      "types": [
+        "Poison",
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Salazzle",
+      "aliases": [],
+      "sprite": "assets/sprites/salazzle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gothorita",
+      "name": "Gothorita",
+      "order": 256,
+      "price": 7,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gothorita",
+      "aliases": [],
+      "sprite": "assets/sprites/gothorita.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "noivern",
+      "name": "Noivern",
+      "order": 257,
+      "price": 23,
+      "types": [
+        "Flying",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Noivern",
+      "aliases": [],
+      "sprite": "assets/sprites/noivern.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "heracross",
+      "name": "Heracross",
+      "order": 258,
+      "price": 16,
+      "types": [
+        "Bug",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Heracross",
+      "aliases": [],
+      "sprite": "assets/sprites/heracross.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "comfey",
+      "name": "Comfey",
+      "order": 259,
+      "price": 6,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Comfey",
+      "aliases": [],
+      "sprite": "assets/sprites/comfey.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "thundurus-therian",
+      "name": "Thundurus-Therian",
+      "order": 260,
+      "price": 25,
+      "types": [
+        "Electric",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Thundurus",
+      "aliases": [
+        "Thundurus-Form"
+      ],
+      "sprite": "assets/sprites/thundurus-therian.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "heracross-mega",
+      "name": "Heracross-Mega",
+      "order": 261,
+      "price": 17,
+      "types": [
+        "Bug",
+        "Fighting"
+      ],
+      "isMega": true,
+      "baseSpecies": "Heracross",
+      "aliases": [
+        "Mega Heracross",
+        "Heracross"
+      ],
+      "sprite": "assets/sprites/heracross-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "silvally",
+      "name": "Silvally",
+      "order": 262,
+      "price": 5,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Silvally",
+      "aliases": [],
+      "sprite": "assets/sprites/silvally.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "camerupt-mega",
+      "name": "Camerupt-Mega",
+      "order": 263,
+      "price": 17,
+      "types": [
+        "Fire",
+        "Ground"
+      ],
+      "isMega": true,
+      "baseSpecies": "Camerupt",
+      "aliases": [
+        "Mega Camerupt",
+        "Camerupt"
+      ],
+      "sprite": "assets/sprites/camerupt-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gumshoos",
+      "name": "Gumshoos",
+      "order": 264,
+      "price": 3,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gumshoos",
+      "aliases": [],
+      "sprite": "assets/sprites/gumshoos.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "chesnaught-mega",
+      "name": "Chesnaught-Mega",
+      "order": 265,
+      "price": 16,
+      "types": [
+        "Grass",
+        "Fighting"
+      ],
+      "isMega": true,
+      "baseSpecies": "Chesnaught",
+      "aliases": [
+        "Chesnauht-Mega",
+        "Mega Chesnaught",
+        "Chesnaught"
+      ],
+      "sprite": "assets/sprites/chesnaught.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "muk",
+      "name": "Muk",
+      "order": 266,
+      "price": 4,
+      "types": [
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Muk",
+      "aliases": [],
+      "sprite": "assets/sprites/muk.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "darmanitan",
+      "name": "Darmanitan",
+      "order": 267,
+      "price": 17,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Darmanitan",
+      "aliases": [],
+      "sprite": "assets/sprites/darmanitan.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "shiftry",
+      "name": "Shiftry",
+      "order": 268,
+      "price": 5,
+      "types": [
+        "Grass",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Shiftry",
+      "aliases": [
+        "Shiftree"
+      ],
+      "sprite": "assets/sprites/shiftry.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "porygon-z",
+      "name": "Porygon-Z",
+      "order": 269,
+      "price": 18,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Porygon-Z",
+      "aliases": [],
+      "sprite": "assets/sprites/porygonz.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "hitmonlee",
+      "name": "Hitmonlee",
+      "order": 270,
+      "price": 6,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Hitmonlee",
+      "aliases": [],
+      "sprite": "assets/sprites/hitmonlee.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "moltres",
+      "name": "Moltres",
+      "order": 271,
+      "price": 15,
+      "types": [
+        "Fire",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Moltres",
+      "aliases": [],
+      "sprite": "assets/sprites/moltres.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "forretress",
+      "name": "Forretress",
+      "order": 272,
+      "price": 7,
+      "types": [
+        "Bug",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Forretress",
+      "aliases": [
+        "Foretress"
+      ],
+      "sprite": "assets/sprites/forretress.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "wigglytuff",
+      "name": "Wigglytuff",
+      "order": 273,
+      "price": 11,
+      "types": [
+        "Normal",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Wigglytuff",
+      "aliases": [],
+      "sprite": "assets/sprites/wigglytuff.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lilligant",
+      "name": "Lilligant",
+      "order": 274,
+      "price": 4,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Lilligant",
+      "aliases": [],
+      "sprite": "assets/sprites/lilligant.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "samurott-hisui",
+      "name": "Samurott-Hisui",
+      "order": 275,
+      "price": 13,
+      "types": [
+        "Water",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Samurott",
+      "aliases": [],
+      "sprite": "assets/sprites/samurott-hisui.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "trevenant",
+      "name": "Trevenant",
+      "order": 276,
+      "price": 8,
+      "types": [
+        "Ghost",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Trevenant",
+      "aliases": [],
+      "sprite": "assets/sprites/trevenant.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "krookodile",
+      "name": "Krookodile",
+      "order": 277,
+      "price": 13,
+      "types": [
+        "Ground",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Krookodile",
+      "aliases": [],
+      "sprite": "assets/sprites/krookodile.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "piloswine",
+      "name": "Piloswine",
+      "order": 278,
+      "price": 7,
+      "types": [
+        "Ice",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Piloswine",
+      "aliases": [],
+      "sprite": "assets/sprites/piloswine.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "cloyster",
+      "name": "Cloyster",
+      "order": 279,
+      "price": 12,
+      "types": [
+        "Water",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Cloyster",
+      "aliases": [],
+      "sprite": "assets/sprites/cloyster.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "thievul",
+      "name": "Thievul",
+      "order": 280,
+      "price": 8,
+      "types": [
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Thievul",
+      "aliases": [],
+      "sprite": "assets/sprites/thievul.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "swampert",
+      "name": "Swampert",
+      "order": 281,
+      "price": 13,
+      "types": [
+        "Water",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Swampert",
+      "aliases": [],
+      "sprite": "assets/sprites/swampert.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sharpedo",
+      "name": "Sharpedo",
+      "order": 282,
+      "price": 7,
+      "types": [
+        "Water",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sharpedo",
+      "aliases": [],
+      "sprite": "assets/sprites/sharpedo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "beedrill-mega",
+      "name": "Beedrill-Mega",
+      "order": 283,
+      "price": 11,
+      "types": [
+        "Bug",
+        "Poison"
+      ],
+      "isMega": true,
+      "baseSpecies": "Beedrill",
+      "aliases": [
+        "Mega Beedrill",
+        "Beedrill"
+      ],
+      "sprite": "assets/sprites/beedrill-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "venonat",
+      "name": "Venonat",
+      "order": 284,
+      "price": 3,
+      "types": [
+        "Bug",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Venonat",
+      "aliases": [
+        "Venonant"
+      ],
+      "sprite": "assets/sprites/venonat.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kabutops",
+      "name": "Kabutops",
+      "order": 285,
+      "price": 13,
+      "types": [
+        "Rock",
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kabutops",
+      "aliases": [],
+      "sprite": "assets/sprites/kabutops.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kakuna",
+      "name": "Kakuna",
+      "order": 286,
+      "price": 1,
+      "types": [
+        "Bug",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kakuna",
+      "aliases": [],
+      "sprite": "assets/sprites/kakuna.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "vivillon",
+      "name": "Vivillon",
+      "order": 287,
+      "price": 14,
+      "types": [
+        "Bug",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Vivillon",
+      "aliases": [],
+      "sprite": "assets/sprites/vivillon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ariados",
+      "name": "Ariados",
+      "order": 288,
+      "price": 5,
+      "types": [
+        "Bug",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ariados",
+      "aliases": [],
+      "sprite": "assets/sprites/ariados.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "crobat",
+      "name": "Crobat",
+      "order": 289,
+      "price": 11,
+      "types": [
+        "Poison",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Crobat",
+      "aliases": [],
+      "sprite": "assets/sprites/crobat.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "poliwhirl",
+      "name": "Poliwhirl",
+      "order": 290,
+      "price": 6,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Poliwhirl",
+      "aliases": [
+        "Poliwirl"
+      ],
+      "sprite": "assets/sprites/poliwhirl.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "murkrow",
+      "name": "Murkrow",
+      "order": 291,
+      "price": 14,
+      "types": [
+        "Dark",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Murkrow",
+      "aliases": [],
+      "sprite": "assets/sprites/murkrow.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "jigglypuff",
+      "name": "Jigglypuff",
+      "order": 292,
+      "price": 2,
+      "types": [
+        "Normal",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Jigglypuff",
+      "aliases": [
+        "Jiglypuff"
+      ],
+      "sprite": "assets/sprites/jigglypuff.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tauros-paldea-aqua",
+      "name": "Tauros-Paldea-Aqua",
+      "order": 293,
+      "price": 14,
+      "types": [
+        "Fighting",
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tauros",
+      "aliases": [
+        "Tauros-Paldea-W"
+      ],
+      "sprite": "assets/sprites/tauros-paldeaaqua.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "oddish",
+      "name": "Oddish",
+      "order": 294,
+      "price": 3,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Oddish",
+      "aliases": [
+        "Odish"
+      ],
+      "sprite": "assets/sprites/oddish.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tauros-paldea-blaze",
+      "name": "Tauros-Paldea-Blaze",
+      "order": 295,
+      "price": 13,
+      "types": [
+        "Fighting",
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tauros",
+      "aliases": [
+        "Tauros-Paldea-F"
+      ],
+      "sprite": "assets/sprites/tauros-paldeablaze.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mew",
+      "name": "Mew",
+      "order": 296,
+      "price": 1,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mew",
+      "aliases": [],
+      "sprite": "assets/sprites/mew.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tauros",
+      "name": "Tauros",
+      "order": 297,
+      "price": 12,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tauros",
+      "aliases": [],
+      "sprite": "assets/sprites/tauros.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "magikarp",
+      "name": "Magikarp",
+      "order": 298,
+      "price": 1,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Magikarp",
+      "aliases": [],
+      "sprite": "assets/sprites/magikarp.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "victreebel",
+      "name": "Victreebel",
+      "order": 299,
+      "price": 11,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Victreebel",
+      "aliases": [],
+      "sprite": "assets/sprites/victreebel.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "eevee",
+      "name": "Eevee",
+      "order": 300,
+      "price": 6,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Eevee",
+      "aliases": [
+        "Evee"
+      ],
+      "sprite": "assets/sprites/eevee.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "victreebel-mega",
+      "name": "Victreebel-Mega",
+      "order": 301,
+      "price": 14,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": true,
+      "baseSpecies": "Victreebel",
+      "aliases": [
+        "Mega Victreebel",
+        "Victreebel"
+      ],
+      "sprite": "assets/sprites/victreebel-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "beedrill",
+      "name": "Beedrill",
+      "order": 302,
+      "price": 1,
+      "types": [
+        "Bug",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Beedrill",
+      "aliases": [],
+      "sprite": "assets/sprites/beedrill.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "venomoth",
+      "name": "Venomoth",
+      "order": 303,
+      "price": 10,
+      "types": [
+        "Bug",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Venomoth",
+      "aliases": [],
+      "sprite": "assets/sprites/venomoth.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kricketune",
+      "name": "Kricketune",
+      "order": 304,
+      "price": 5,
+      "types": [
+        "Bug"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kricketune",
+      "aliases": [],
+      "sprite": "assets/sprites/kricketune.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "scyther",
+      "name": "Scyther",
+      "order": 305,
+      "price": 12,
+      "types": [
+        "Bug",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Scyther",
+      "aliases": [],
+      "sprite": "assets/sprites/scyther.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "doduo",
+      "name": "Doduo",
+      "order": 306,
+      "price": 2,
+      "types": [
+        "Normal",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Doduo",
+      "aliases": [],
+      "sprite": "assets/sprites/doduo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "vileplume",
+      "name": "Vileplume",
+      "order": 307,
+      "price": 12,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Vileplume",
+      "aliases": [],
+      "sprite": "assets/sprites/vileplume.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "meganium",
+      "name": "Meganium",
+      "order": 308,
+      "price": 4,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Meganium",
+      "aliases": [],
+      "sprite": "assets/sprites/meganium.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "blastoise",
+      "name": "Blastoise",
+      "order": 309,
+      "price": 12,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Blastoise",
+      "aliases": [],
+      "sprite": "assets/sprites/blastoise.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gible",
+      "name": "Gible",
+      "order": 310,
+      "price": 3,
+      "types": [
+        "Dragon",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gible",
+      "aliases": [],
+      "sprite": "assets/sprites/gible.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "milotic",
+      "name": "Milotic",
+      "order": 311,
+      "price": 15,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Milotic",
+      "aliases": [],
+      "sprite": "assets/sprites/milotic.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "alcremie",
+      "name": "Alcremie",
+      "order": 312,
+      "price": 4,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Alcremie",
+      "aliases": [],
+      "sprite": "assets/sprites/alcremie.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mr-mime-galar",
+      "name": "Mr. Mime-Galar",
+      "order": 313,
+      "price": 10,
+      "types": [
+        "Ice",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mr. Mime",
+      "aliases": [],
+      "sprite": "assets/sprites/mrmime-galar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "seadra",
+      "name": "Seadra",
+      "order": 314,
+      "price": 6,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Seadra",
+      "aliases": [
+        "Seedra"
+      ],
+      "sprite": "assets/sprites/seadra.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "persian-alola",
+      "name": "Persian-Alola",
+      "order": 315,
+      "price": 4,
+      "types": [
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Persian",
+      "aliases": [],
+      "sprite": "assets/sprites/persian-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "machamp",
+      "name": "Machamp",
+      "order": 316,
+      "price": 12,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Machamp",
+      "aliases": [],
+      "sprite": "assets/sprites/machamp.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "foongus",
+      "name": "Foongus",
+      "order": 317,
+      "price": 6,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Foongus",
+      "aliases": [],
+      "sprite": "assets/sprites/foongus.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sableye",
+      "name": "Sableye",
+      "order": 318,
+      "price": 14,
+      "types": [
+        "Dark",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sableye",
+      "aliases": [],
+      "sprite": "assets/sprites/sableye.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "bellossom",
+      "name": "Bellossom",
+      "order": 319,
+      "price": 7,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Bellossom",
+      "aliases": [
+        "Bellosom"
+      ],
+      "sprite": "assets/sprites/bellossom.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "zangoose",
+      "name": "Zangoose",
+      "order": 320,
+      "price": 14,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Zangoose",
+      "aliases": [],
+      "sprite": "assets/sprites/zangoose.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "corvisquire",
+      "name": "Corvisquire",
+      "order": 321,
+      "price": 4,
+      "types": [
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Corvisquire",
+      "aliases": [],
+      "sprite": "assets/sprites/corvisquire.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "typhlosion",
+      "name": "Typhlosion",
+      "order": 322,
+      "price": 13,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Typhlosion",
+      "aliases": [],
+      "sprite": "assets/sprites/typhlosion.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "lotad",
+      "name": "Lotad",
+      "order": 323,
+      "price": 1,
+      "types": [
+        "Water",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Lotad",
+      "aliases": [
+        "Lotat"
+      ],
+      "sprite": "assets/sprites/lotad.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "typhlosion-hisui",
+      "name": "Typhlosion-Hisui",
+      "order": 324,
+      "price": 15,
+      "types": [
+        "Fire",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Typhlosion",
+      "aliases": [],
+      "sprite": "assets/sprites/typhlosion-hisui.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "togedemaru",
+      "name": "Togedemaru",
+      "order": 325,
+      "price": 2,
+      "types": [
+        "Electric",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Togedemaru",
+      "aliases": [],
+      "sprite": "assets/sprites/togedemaru.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "electrode-hisui",
+      "name": "Electrode-Hisui",
+      "order": 326,
+      "price": 11,
+      "types": [
+        "Electric",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Electrode",
+      "aliases": [],
+      "sprite": "assets/sprites/electrode-hisui.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "morpeko",
+      "name": "Morpeko",
+      "order": 327,
+      "price": 4,
+      "types": [
+        "Electric",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Morpeko",
+      "aliases": [],
+      "sprite": "assets/sprites/morpeko.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "venusaur",
+      "name": "Venusaur",
+      "order": 328,
+      "price": 15,
+      "types": [
+        "Grass",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Venusaur",
+      "aliases": [],
+      "sprite": "assets/sprites/venusaur.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "finneon",
+      "name": "Finneon",
+      "order": 329,
+      "price": 2,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Finneon",
+      "aliases": [],
+      "sprite": "assets/sprites/finneon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ninetales-alola",
+      "name": "Ninetales-Alola",
+      "order": 330,
+      "price": 15,
+      "types": [
+        "Ice",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ninetales",
+      "aliases": [],
+      "sprite": "assets/sprites/ninetales-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pupitar",
+      "name": "Pupitar",
+      "order": 331,
+      "price": 1,
+      "types": [
+        "Rock",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pupitar",
+      "aliases": [],
+      "sprite": "assets/sprites/pupitar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "orthworm",
+      "name": "Orthworm",
+      "order": 332,
+      "price": 13,
+      "types": [
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Orthworm",
+      "aliases": [],
+      "sprite": "assets/sprites/orthworm.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rhyhorn",
+      "name": "Rhyhorn",
+      "order": 333,
+      "price": 5,
+      "types": [
+        "Ground",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rhyhorn",
+      "aliases": [
+        "Ryhorn"
+      ],
+      "sprite": "assets/sprites/rhyhorn.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "toucannon",
+      "name": "Toucannon",
+      "order": 334,
+      "price": 10,
+      "types": [
+        "Normal",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Toucannon",
+      "aliases": [],
+      "sprite": "assets/sprites/toucannon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tyrogue",
+      "name": "Tyrogue",
+      "order": 335,
+      "price": 3,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tyrogue",
+      "aliases": [
+        "Tyroge"
+      ],
+      "sprite": "assets/sprites/tyrogue.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "clefairy",
+      "name": "Clefairy",
+      "order": 336,
+      "price": 14,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Clefairy",
+      "aliases": [],
+      "sprite": "assets/sprites/clefairy.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "vaporeon",
+      "name": "Vaporeon",
+      "order": 337,
+      "price": 6,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Vaporeon",
+      "aliases": [],
+      "sprite": "assets/sprites/vaporeon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "malamar-mega",
+      "name": "Malamar-Mega",
+      "order": 338,
+      "price": 13,
+      "types": [
+        "Dark",
+        "Psychic"
+      ],
+      "isMega": true,
+      "baseSpecies": "Malamar",
+      "aliases": [
+        "Mega Malamar",
+        "Malamar"
+      ],
+      "sprite": "assets/sprites/malamar.png",
+      "spriteApproximate": true
+    },
+    {
+      "id": "castform",
+      "name": "Castform",
+      "order": 339,
+      "price": 2,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Castform",
+      "aliases": [],
+      "sprite": "assets/sprites/castform.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "crawdaunt",
+      "name": "Crawdaunt",
+      "order": 340,
+      "price": 12,
+      "types": [
+        "Water",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Crawdaunt",
+      "aliases": [],
+      "sprite": "assets/sprites/crawdaunt.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "barbaracle",
+      "name": "Barbaracle",
+      "order": 341,
+      "price": 8,
+      "types": [
+        "Rock",
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Barbaracle",
+      "aliases": [],
+      "sprite": "assets/sprites/barbaracle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "clodsire",
+      "name": "Clodsire",
+      "order": 342,
+      "price": 12,
+      "types": [
+        "Poison",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Clodsire",
+      "aliases": [],
+      "sprite": "assets/sprites/clodsire.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sunkern",
+      "name": "Sunkern",
+      "order": 343,
+      "price": 1,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sunkern",
+      "aliases": [],
+      "sprite": "assets/sprites/sunkern.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "araquanid",
+      "name": "Araquanid",
+      "order": 344,
+      "price": 13,
+      "types": [
+        "Water",
+        "Bug"
+      ],
+      "isMega": false,
+      "baseSpecies": "Araquanid",
+      "aliases": [],
+      "sprite": "assets/sprites/araquanid.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "nuzleaf",
+      "name": "Nuzleaf",
+      "order": 345,
+      "price": 2,
+      "types": [
+        "Grass",
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Nuzleaf",
+      "aliases": [
+        "Nudleaf"
+      ],
+      "sprite": "assets/sprites/nuzleaf.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "magnezone",
+      "name": "Magnezone",
+      "order": 346,
+      "price": 12,
+      "types": [
+        "Electric",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Magnezone",
+      "aliases": [
+        "Magnezon"
+      ],
+      "sprite": "assets/sprites/magnezone.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "panpour",
+      "name": "Panpour",
+      "order": 347,
+      "price": 3,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Panpour",
+      "aliases": [
+        "Pampour"
+      ],
+      "sprite": "assets/sprites/panpour.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "banette-mega",
+      "name": "Banette-Mega",
+      "order": 348,
+      "price": 13,
+      "types": [
+        "Ghost"
+      ],
+      "isMega": true,
+      "baseSpecies": "Banette",
+      "aliases": [
+        "Bannete-Mega",
+        "Mega Banette",
+        "Banette"
+      ],
+      "sprite": "assets/sprites/banette-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "simisage",
+      "name": "Simisage",
+      "order": 349,
+      "price": 3,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Simisage",
+      "aliases": [],
+      "sprite": "assets/sprites/simisage.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "exeggutor",
+      "name": "Exeggutor",
+      "order": 350,
+      "price": 13,
+      "types": [
+        "Grass",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Exeggutor",
+      "aliases": [],
+      "sprite": "assets/sprites/exeggutor.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "simisear",
+      "name": "Simisear",
+      "order": 351,
+      "price": 3,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Simisear",
+      "aliases": [],
+      "sprite": "assets/sprites/simisear.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "exeggutor-alola",
+      "name": "Exeggutor-Alola",
+      "order": 352,
+      "price": 11,
+      "types": [
+        "Grass",
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Exeggutor",
+      "aliases": [],
+      "sprite": "assets/sprites/exeggutor-alola.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dustox",
+      "name": "Dustox",
+      "order": 353,
+      "price": 3,
+      "types": [
+        "Bug",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dustox",
+      "aliases": [],
+      "sprite": "assets/sprites/dustox.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "toedscruel",
+      "name": "Toedscruel",
+      "order": 354,
+      "price": 15,
+      "types": [
+        "Ground",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Toedscruel",
+      "aliases": [],
+      "sprite": "assets/sprites/toedscruel.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "magnemite",
+      "name": "Magnemite",
+      "order": 355,
+      "price": 4,
+      "types": [
+        "Electric",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Magnemite",
+      "aliases": [],
+      "sprite": "assets/sprites/magnemite.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dusknoir",
+      "name": "Dusknoir",
+      "order": 356,
+      "price": 11,
+      "types": [
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dusknoir",
+      "aliases": [],
+      "sprite": "assets/sprites/dusknoir.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pineco",
+      "name": "Pineco",
+      "order": 357,
+      "price": 3,
+      "types": [
+        "Bug"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pineco",
+      "aliases": [],
+      "sprite": "assets/sprites/pineco.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "politoed",
+      "name": "Politoed",
+      "order": 358,
+      "price": 15,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Politoed",
+      "aliases": [],
+      "sprite": "assets/sprites/politoed.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "snubbull",
+      "name": "Snubbull",
+      "order": 359,
+      "price": 4,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Snubbull",
+      "aliases": [
+        "Snubull"
+      ],
+      "sprite": "assets/sprites/snubbull.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "meganium-mega",
+      "name": "Meganium-Mega",
+      "order": 360,
+      "price": 15,
+      "types": [
+        "Grass",
+        "Fairy"
+      ],
+      "isMega": true,
+      "baseSpecies": "Meganium",
+      "aliases": [
+        "Mega Meganium",
+        "Meganium"
+      ],
+      "sprite": "assets/sprites/meganium-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mienfoo",
+      "name": "Mienfoo",
+      "order": 361,
+      "price": 2,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mienfoo",
+      "aliases": [],
+      "sprite": "assets/sprites/mienfoo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "naclstack",
+      "name": "Naclstack",
+      "order": 362,
+      "price": 10,
+      "types": [
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Naclstack",
+      "aliases": [],
+      "sprite": "assets/sprites/naclstack.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "staravia",
+      "name": "Staravia",
+      "order": 363,
+      "price": 4,
+      "types": [
+        "Normal",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Staravia",
+      "aliases": [
+        "Staravya"
+      ],
+      "sprite": "assets/sprites/staravia.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tatsugiri",
+      "name": "Tatsugiri",
+      "order": 364,
+      "price": 12,
+      "types": [
+        "Dragon",
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tatsugiri",
+      "aliases": [],
+      "sprite": "assets/sprites/tatsugiri.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "carnivine",
+      "name": "Carnivine",
+      "order": 365,
+      "price": 3,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Carnivine",
+      "aliases": [],
+      "sprite": "assets/sprites/carnivine.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "dudunsparce",
+      "name": "Dudunsparce",
+      "order": 366,
+      "price": 12,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Dudunsparce",
+      "aliases": [],
+      "sprite": "assets/sprites/dudunsparce.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "minun",
+      "name": "Minun",
+      "order": 367,
+      "price": 1,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Minun",
+      "aliases": [
+        "Minus"
+      ],
+      "sprite": "assets/sprites/minun.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "hippowdon",
+      "name": "Hippowdon",
+      "order": 368,
+      "price": 14,
+      "types": [
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Hippowdon",
+      "aliases": [],
+      "sprite": "assets/sprites/hippowdon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "plusle",
+      "name": "Plusle",
+      "order": 369,
+      "price": 1,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Plusle",
+      "aliases": [],
+      "sprite": "assets/sprites/plusle.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "empoleon",
+      "name": "Empoleon",
+      "order": 370,
+      "price": 13,
+      "types": [
+        "Water",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Empoleon",
+      "aliases": [],
+      "sprite": "assets/sprites/empoleon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "serperior",
+      "name": "Serperior",
+      "order": 371,
+      "price": 13,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Serperior",
+      "aliases": [],
+      "sprite": "assets/sprites/serperior.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rhydon",
+      "name": "Rhydon",
+      "order": 372,
+      "price": 11,
+      "types": [
+        "Ground",
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rhydon",
+      "aliases": [],
+      "sprite": "assets/sprites/rhydon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "kangaskhan",
+      "name": "Kangaskhan",
+      "order": 373,
+      "price": 12,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Kangaskhan",
+      "aliases": [],
+      "sprite": "assets/sprites/kangaskhan.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "slowbro",
+      "name": "Slowbro",
+      "order": 374,
+      "price": 11,
+      "types": [
+        "Water",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Slowbro",
+      "aliases": [],
+      "sprite": "assets/sprites/slowbro.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "slowking",
+      "name": "Slowking",
+      "order": 375,
+      "price": 11,
+      "types": [
+        "Water",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Slowking",
+      "aliases": [],
+      "sprite": "assets/sprites/slowking.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mawile",
+      "name": "Mawile",
+      "order": 376,
+      "price": 10,
+      "types": [
+        "Steel",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mawile",
+      "aliases": [],
+      "sprite": "assets/sprites/mawile.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "perrserker",
+      "name": "Perrserker",
+      "order": 377,
+      "price": 15,
+      "types": [
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Perrserker",
+      "aliases": [
+        "Perrsekker"
+      ],
+      "sprite": "assets/sprites/perrserker.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "glalie-mega",
+      "name": "Glalie-Mega",
+      "order": 378,
+      "price": 12,
+      "types": [
+        "Ice"
+      ],
+      "isMega": true,
+      "baseSpecies": "Glalie",
+      "aliases": [
+        "Mega Glalie",
+        "Glalie"
+      ],
+      "sprite": "assets/sprites/glalie-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "metang",
+      "name": "Metang",
+      "order": 379,
+      "price": 10,
+      "types": [
+        "Steel",
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Metang",
+      "aliases": [],
+      "sprite": "assets/sprites/metang.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "camerupt",
+      "name": "Camerupt",
+      "order": 380,
+      "price": 10,
+      "types": [
+        "Fire",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Camerupt",
+      "aliases": [],
+      "sprite": "assets/sprites/camerupt.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "conkeldurr",
+      "name": "Conkeldurr",
+      "order": 381,
+      "price": 13,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Conkeldurr",
+      "aliases": [],
+      "sprite": "assets/sprites/conkeldurr.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "nidoking",
+      "name": "Nidoking",
+      "order": 382,
+      "price": 14,
+      "types": [
+        "Poison",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Nidoking",
+      "aliases": [],
+      "sprite": "assets/sprites/nidoking.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "vanilluxe",
+      "name": "Vanilluxe",
+      "order": 383,
+      "price": 15,
+      "types": [
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Vanilluxe",
+      "aliases": [],
+      "sprite": "assets/sprites/vanilluxe.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "clefable-mega",
+      "name": "Clefable-Mega",
+      "order": 384,
+      "price": 10,
+      "types": [
+        "Fairy",
+        "Flying"
+      ],
+      "isMega": true,
+      "baseSpecies": "Clefable",
+      "aliases": [
+        "Mega Clefable",
+        "Clefable"
+      ],
+      "sprite": "assets/sprites/clefable-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "breloom",
+      "name": "Breloom",
+      "order": 385,
+      "price": 14,
+      "types": [
+        "Grass",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Breloom",
+      "aliases": [],
+      "sprite": "assets/sprites/breloom.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pikachu",
+      "name": "Pikachu",
+      "order": 386,
+      "price": 10,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pikachu",
+      "aliases": [],
+      "sprite": "assets/sprites/pikachu.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "phione",
+      "name": "Phione",
+      "order": 387,
+      "price": 10,
+      "types": [
+        "Water"
+      ],
+      "isMega": false,
+      "baseSpecies": "Phione",
+      "aliases": [],
+      "sprite": "assets/sprites/phione.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rotom",
+      "name": "Rotom",
+      "order": 388,
+      "price": 11,
+      "types": [
+        "Electric",
+        "Ghost"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rotom",
+      "aliases": [],
+      "sprite": "assets/sprites/rotom.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rotom-frost",
+      "name": "Rotom-Frost",
+      "order": 389,
+      "price": 12,
+      "types": [
+        "Electric",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rotom",
+      "aliases": [
+        "Rotom-Nevera"
+      ],
+      "sprite": "assets/sprites/rotom-frost.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "floette-eternal",
+      "name": "Floette-Eternal",
+      "order": 390,
+      "price": 14,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Floette",
+      "aliases": [
+        "Floette-Eternal Flower"
+      ],
+      "sprite": "assets/sprites/floette-eternal.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "skarmory",
+      "name": "Skarmory",
+      "order": 391,
+      "price": 13,
+      "types": [
+        "Steel",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Skarmory",
+      "aliases": [],
+      "sprite": "assets/sprites/skarmory.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "mienshao",
+      "name": "Mienshao",
+      "order": 392,
+      "price": 13,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Mienshao",
+      "aliases": [],
+      "sprite": "assets/sprites/mienshao.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "vikavolt",
+      "name": "Vikavolt",
+      "order": 393,
+      "price": 13,
+      "types": [
+        "Bug",
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Vikavolt",
+      "aliases": [],
+      "sprite": "assets/sprites/vikavolt.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "reuniclus",
+      "name": "Reuniclus",
+      "order": 394,
+      "price": 13,
+      "types": [
+        "Psychic"
+      ],
+      "isMega": false,
+      "baseSpecies": "Reuniclus",
+      "aliases": [],
+      "sprite": "assets/sprites/reuniclus.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "zoroark",
+      "name": "Zoroark",
+      "order": 395,
+      "price": 12,
+      "types": [
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Zoroark",
+      "aliases": [],
+      "sprite": "assets/sprites/zoroark.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tropius",
+      "name": "Tropius",
+      "order": 396,
+      "price": 10,
+      "types": [
+        "Grass",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tropius",
+      "aliases": [],
+      "sprite": "assets/sprites/tropius.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "toxtricity",
+      "name": "Toxtricity",
+      "order": 397,
+      "price": 13,
+      "types": [
+        "Electric",
+        "Poison"
+      ],
+      "isMega": false,
+      "baseSpecies": "Toxtricity",
+      "aliases": [],
+      "sprite": "assets/sprites/toxtricity.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "haxorus",
+      "name": "Haxorus",
+      "order": 398,
+      "price": 13,
+      "types": [
+        "Dragon"
+      ],
+      "isMega": false,
+      "baseSpecies": "Haxorus",
+      "aliases": [],
+      "sprite": "assets/sprites/haxorus.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ninetales",
+      "name": "Ninetales",
+      "order": 399,
+      "price": 15,
+      "types": [
+        "Fire"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ninetales",
+      "aliases": [],
+      "sprite": "assets/sprites/ninetales.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "bellibolt",
+      "name": "Bellibolt",
+      "order": 400,
+      "price": 14,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Bellibolt",
+      "aliases": [],
+      "sprite": "assets/sprites/bellibolt.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "bewear",
+      "name": "Bewear",
+      "order": 401,
+      "price": 13,
+      "types": [
+        "Normal",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Bewear",
+      "aliases": [],
+      "sprite": "assets/sprites/bewear.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "cyclizar",
+      "name": "Cyclizar",
+      "order": 402,
+      "price": 13,
+      "types": [
+        "Dragon",
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Cyclizar",
+      "aliases": [],
+      "sprite": "assets/sprites/cyclizar.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pawmot",
+      "name": "Pawmot",
+      "order": 403,
+      "price": 14,
+      "types": [
+        "Electric",
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Pawmot",
+      "aliases": [],
+      "sprite": "assets/sprites/pawmot.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "liepard",
+      "name": "Liepard",
+      "order": 404,
+      "price": 14,
+      "types": [
+        "Dark"
+      ],
+      "isMega": false,
+      "baseSpecies": "Liepard",
+      "aliases": [],
+      "sprite": "assets/sprites/liepard.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "durant",
+      "name": "Durant",
+      "order": 405,
+      "price": 12,
+      "types": [
+        "Bug",
+        "Steel"
+      ],
+      "isMega": false,
+      "baseSpecies": "Durant",
+      "aliases": [],
+      "sprite": "assets/sprites/durant.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "granbull",
+      "name": "Granbull",
+      "order": 406,
+      "price": 11,
+      "types": [
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Granbull",
+      "aliases": [],
+      "sprite": "assets/sprites/granbull.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "pinsir-mega",
+      "name": "Pinsir-Mega",
+      "order": 407,
+      "price": 15,
+      "types": [
+        "Bug",
+        "Flying"
+      ],
+      "isMega": true,
+      "baseSpecies": "Pinsir",
+      "aliases": [
+        "Mega Pinsir",
+        "Pinsir"
+      ],
+      "sprite": "assets/sprites/pinsir-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "sandaconda",
+      "name": "Sandaconda",
+      "order": 408,
+      "price": 12,
+      "types": [
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Sandaconda",
+      "aliases": [],
+      "sprite": "assets/sprites/sandaconda.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "weavile",
+      "name": "Weavile",
+      "order": 409,
+      "price": 14,
+      "types": [
+        "Dark",
+        "Ice"
+      ],
+      "isMega": false,
+      "baseSpecies": "Weavile",
+      "aliases": [],
+      "sprite": "assets/sprites/weavile.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "hariyama",
+      "name": "Hariyama",
+      "order": 410,
+      "price": 12,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Hariyama",
+      "aliases": [],
+      "sprite": "assets/sprites/hariyama.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "exploud",
+      "name": "Exploud",
+      "order": 411,
+      "price": 12,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Exploud",
+      "aliases": [],
+      "sprite": "assets/sprites/exploud.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "eelektross",
+      "name": "Eelektross",
+      "order": 412,
+      "price": 11,
+      "types": [
+        "Electric"
+      ],
+      "isMega": false,
+      "baseSpecies": "Eelektross",
+      "aliases": [],
+      "sprite": "assets/sprites/eelektross.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "rampardos",
+      "name": "Rampardos",
+      "order": 413,
+      "price": 11,
+      "types": [
+        "Rock"
+      ],
+      "isMega": false,
+      "baseSpecies": "Rampardos",
+      "aliases": [],
+      "sprite": "assets/sprites/rampardos.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "type-null",
+      "name": "Type: Null",
+      "order": 414,
+      "price": 12,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Type: Null",
+      "aliases": [],
+      "sprite": "assets/sprites/typenull.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "torterra",
+      "name": "Torterra",
+      "order": 415,
+      "price": 14,
+      "types": [
+        "Grass",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Torterra",
+      "aliases": [],
+      "sprite": "assets/sprites/torterra.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tangrowth",
+      "name": "Tangrowth",
+      "order": 416,
+      "price": 14,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tangrowth",
+      "aliases": [],
+      "sprite": "assets/sprites/tangrowth.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "oricorio",
+      "name": "Oricorio",
+      "order": 417,
+      "price": 12,
+      "types": [
+        "Fire",
+        "Flying"
+      ],
+      "typeSets": [
+        {
+          "label": "Baile",
+          "types": [
+            "Fire",
+            "Flying"
+          ]
+        },
+        {
+          "label": "Pom-Pom",
+          "types": [
+            "Electric",
+            "Flying"
+          ]
+        },
+        {
+          "label": "Pa'u",
+          "types": [
+            "Psychic",
+            "Flying"
+          ]
+        },
+        {
+          "label": "Sensu",
+          "types": [
+            "Ghost",
+            "Flying"
+          ]
+        }
+      ],
+      "isMega": false,
+      "baseSpecies": "Oricorio",
+      "aliases": [
+        "Oricorio-Todos",
+        "Oricorio Baile",
+        "Oricorio Pom-Pom",
+        "Oricorio Pa'u",
+        "Oricorio Sensu"
+      ],
+      "sprite": "assets/sprites/oricorio.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "stoutland",
+      "name": "Stoutland",
+      "order": 418,
+      "price": 13,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Stoutland",
+      "aliases": [],
+      "sprite": "assets/sprites/stoutland.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "ludicolo",
+      "name": "Ludicolo",
+      "order": 419,
+      "price": 14,
+      "types": [
+        "Water",
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Ludicolo",
+      "aliases": [],
+      "sprite": "assets/sprites/ludicolo.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "leafeon",
+      "name": "Leafeon",
+      "order": 420,
+      "price": 12,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Leafeon",
+      "aliases": [],
+      "sprite": "assets/sprites/leafeon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "heliolisk",
+      "name": "Heliolisk",
+      "order": 421,
+      "price": 13,
+      "types": [
+        "Electric",
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Heliolisk",
+      "aliases": [],
+      "sprite": "assets/sprites/heliolisk.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "tsareena",
+      "name": "Tsareena",
+      "order": 422,
+      "price": 14,
+      "types": [
+        "Grass"
+      ],
+      "isMega": false,
+      "baseSpecies": "Tsareena",
+      "aliases": [],
+      "sprite": "assets/sprites/tsareena.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "porygon2",
+      "name": "Porygon2",
+      "order": 423,
+      "price": 15,
+      "types": [
+        "Normal"
+      ],
+      "isMega": false,
+      "baseSpecies": "Porygon2",
+      "aliases": [],
+      "sprite": "assets/sprites/porygon2.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "drifblim",
+      "name": "Drifblim",
+      "order": 424,
+      "price": 11,
+      "types": [
+        "Ghost",
+        "Flying"
+      ],
+      "isMega": false,
+      "baseSpecies": "Drifblim",
+      "aliases": [],
+      "sprite": "assets/sprites/drifblim.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "klefki",
+      "name": "Klefki",
+      "order": 425,
+      "price": 14,
+      "types": [
+        "Steel",
+        "Fairy"
+      ],
+      "isMega": false,
+      "baseSpecies": "Klefki",
+      "aliases": [],
+      "sprite": "assets/sprites/klefki.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "gastrodon",
+      "name": "Gastrodon",
+      "order": 426,
+      "price": 14,
+      "types": [
+        "Water",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Gastrodon",
+      "aliases": [],
+      "sprite": "assets/sprites/gastrodon.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "houndoom-mega",
+      "name": "Houndoom-Mega",
+      "order": 427,
+      "price": 13,
+      "types": [
+        "Dark",
+        "Fire"
+      ],
+      "isMega": true,
+      "baseSpecies": "Houndoom",
+      "aliases": [
+        "Mega Houndoom",
+        "Houndoom"
+      ],
+      "sprite": "assets/sprites/houndoom-mega.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "steelix",
+      "name": "Steelix",
+      "order": 428,
+      "price": 12,
+      "types": [
+        "Steel",
+        "Ground"
+      ],
+      "isMega": false,
+      "baseSpecies": "Steelix",
+      "aliases": [],
+      "sprite": "assets/sprites/steelix.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "hitmontop",
+      "name": "Hitmontop",
+      "order": 429,
+      "price": 14,
+      "types": [
+        "Fighting"
+      ],
+      "isMega": false,
+      "baseSpecies": "Hitmontop",
+      "aliases": [],
+      "sprite": "assets/sprites/hitmontop.png",
+      "spriteApproximate": false
+    },
+    {
+      "id": "chimecho-mega",
+      "name": "Chimecho-Mega",
+      "order": 430,
+      "price": 13,
+      "types": [
+        "Psychic",
+        "Steel"
+      ],
+      "isMega": true,
+      "baseSpecies": "Chimecho",
+      "aliases": [
+        "Mega Chimecho",
+        "Chimecho"
+      ],
+      "sprite": "assets/sprites/chimecho-mega.png",
+      "spriteApproximate": false
+    }
+  ]
+}

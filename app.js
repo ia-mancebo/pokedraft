@@ -103,10 +103,18 @@ const S = {
   editor: null,
   lastPickRequest: null,
   pickSubmitting: false,
+  adminTab: "league",
+  listQuery: "",
+  listFilter: "all",
+  listForm: null,
+  pickerQuery: "",
+  masterHistory: [],
+  datasetMeta: null,
 };
 
 let supabase = null;
 let searchTimer = 0;
+let listSearchTimer = 0;
 let favDrag = null;
 let refreshRunning = false;
 let refreshQueued = false;
@@ -382,29 +390,117 @@ async function loadCatalog() {
   const catalog = await response.json();
   S.catalog = catalog;
   S.typeById = new Map(catalog.types.map((type) => [type.id, type]));
-  S.masterEntries = catalog.entries.map(normalizeMasterEntry);
+}
+
+async function loadMasterEntries() {
+  if (!supabase) return;
+  const result = await supabase
+    .from("entries")
+    .select("*")
+    .order("entry_order");
+  if (result.error) throw result.error;
+  S.masterEntries = result.data.map(normalizeMasterEntry);
+
+  if (S.isAdmin) {
+    const [historyResult, metaResult] = await Promise.all([
+      supabase
+        .from("entry_history")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("dataset_meta")
+        .select("*")
+        .limit(1)
+        .maybeSingle(),
+    ]);
+    S.masterHistory = historyResult.error
+      ? []
+      : historyResult.data.map((row) => ({
+        id: row.id,
+        entryId: row.entry_id,
+        action: row.action,
+        summary: row.summary,
+        detail: row.detail,
+        createdAt: row.created_at,
+      }));
+    S.datasetMeta = metaResult.error ? null : metaResult.data;
+  } else {
+    S.masterHistory = [];
+    S.datasetMeta = null;
+  }
+
+  if (!S.league) S.entries = activeMasterEntries();
+
+  if (S.listForm && S.listForm.source === "league" && S.listForm.mode === "edit") {
+    const master = masterEntryById(S.listForm.entryId);
+    S.listForm.masterRetired = Boolean(master?.retiredAt);
+    S.listForm.retiredAt = master?.retiredAt || null;
+    if (S.listForm.masterRetired) S.listForm.saveToMaster = false;
+  } else if (S.listForm && S.listForm.source === "master" && S.listForm.mode === "edit") {
+    S.listForm.retiredAt = masterEntryById(S.listForm.entryId)?.retiredAt || null;
+  }
+}
+
+function activeMasterEntries() {
+  return S.masterEntries.filter((entry) => !entry.retiredAt);
+}
+
+function retiredMasterEntries() {
+  return S.masterEntries.filter((entry) => Boolean(entry.retiredAt));
+}
+
+function masterEntryById(entryId) {
+  return S.masterEntries.find((entry) => entry.id === entryId) || null;
+}
+
+function masterCounts() {
+  const active = activeMasterEntries();
+  return {
+    entryCount: active.length,
+    megaCount: active.filter((entry) => entry.isMega).length,
+    retiredCount: S.masterEntries.length - active.length,
+  };
 }
 
 function normalizeMasterEntry(entry) {
-  const typeSetsLabeled = Array.isArray(entry.typeSets) ? entry.typeSets : [];
-  const typeSets = typeSetsLabeled.length
-    ? typeSetsLabeled.map((typeSet) => typeSet.types)
+  const styleSets = Array.isArray(entry.typeSets)
+    ? entry.typeSets
+    : Array.isArray(entry.type_sets)
+      ? entry.type_sets
+      : [];
+  const typeSets = styleSets.length
+    ? styleSets.map((typeSet) => typeSet.types)
     : [entry.types];
+  const name = entry.name;
+  const aliases = entry.aliases || [];
+  const isMega = Boolean(entry.isMega ?? entry.is_mega);
+  const baseSpecies = entry.baseSpecies ?? entry.base_species ?? name;
   return {
     id: entry.id,
     leagueEntryId: null,
-    name: entry.name,
-    order: entry.order,
+    name,
+    order: entry.order ?? entry.entry_order,
     price: entry.price,
     types: entry.types,
     typeSets,
-    styleSets: typeSetsLabeled,
-    isMega: entry.isMega,
-    baseSpecies: entry.baseSpecies,
-    aliases: entry.aliases || [],
-    sprite: entry.sprite,
-    spriteApproximate: Boolean(entry.spriteApproximate),
-    haystack: buildHaystack(entry),
+    styleSets,
+    isMega,
+    baseSpecies,
+    aliases,
+    sprite: entry.sprite || "",
+    spriteApproximate: Boolean(entry.spriteApproximate ?? entry.sprite_approximate),
+    retiredAt: entry.retiredAt ?? entry.retired_at ?? null,
+    createdAt: entry.createdAt ?? entry.created_at ?? null,
+    updatedAt: entry.updatedAt ?? entry.updated_at ?? null,
+    haystack: buildHaystack({
+      name,
+      aliases,
+      types: entry.types,
+      typeSets,
+      isMega,
+      baseSpecies,
+    }),
   };
 }
 
@@ -431,6 +527,7 @@ function normalizeLeagueEntry(entry) {
       name: entry.name,
       aliases: entry.aliases || [],
       types: entry.types,
+      typeSets,
       isMega: entry.is_mega,
       baseSpecies: entry.base_species,
     }),
@@ -438,7 +535,11 @@ function normalizeLeagueEntry(entry) {
 }
 
 function buildHaystack(entry) {
-  const names = entry.types.map((typeId) => S.typeById.get(typeId)?.name || "");
+  const typeIds = new Set(entry.types || []);
+  for (const typeSet of entry.typeSets || []) {
+    for (const typeId of typeSet) typeIds.add(typeId);
+  }
+  const names = [...typeIds].map((typeId) => S.typeById.get(typeId)?.name || "");
   return normalizeSearch([
     entry.name,
     ...(entry.aliases || []),
@@ -535,7 +636,7 @@ function clearLeagueData() {
   S.league = null;
   S.recommendedMaxParticipants = null;
   S.token = null;
-  S.entries = S.masterEntries;
+  S.entries = activeMasterEntries();
   S.participants = [];
   S.order = [];
   S.picks = [];
@@ -543,6 +644,7 @@ function clearLeagueData() {
   S.history = [];
   S.inviteInfo = null;
   S.isArchiveView = false;
+  if (S.listForm?.source === "league") S.listForm = null;
 }
 
 async function loadActiveLeague() {
@@ -567,6 +669,11 @@ async function loadActiveLeague() {
   S.isArchiveView = false;
   S.token = null;
   S.inviteInfo = null;
+
+  if (S.listForm?.source === "league") {
+    S.listForm.readonly = league.status !== "registration";
+    if (S.listForm.readonly) S.listForm.saveToMaster = false;
+  }
 
   if (S.isAdmin) {
     const [recommended, tokenResult] = await Promise.all([
@@ -682,6 +789,7 @@ async function doRefresh() {
   const route = parseRoute();
   S.view = route.view;
   S.archiveId = route.id || null;
+  S.notice = null;
 
   if (route.view === "archive" && route.id) {
     await loadArchivedLeague(route.id);
@@ -693,7 +801,16 @@ async function doRefresh() {
     await loadActiveLeague();
   }
 
-  S.notice = null;
+  if (route.view === "admin" || route.view === "rules" || !S.league || !S.masterEntries.length) {
+    try {
+      await loadMasterEntries();
+    } catch (error) {
+      if (!S.masterEntries.length) throw error;
+      S.notice = "No se pudo actualizar la lista maestra; se muestra la última copia.";
+    }
+    if (!S.league) S.entries = activeMasterEntries();
+  }
+
   reconcileIdentity();
   S.error = null;
   S.ready = true;
@@ -1117,14 +1234,14 @@ function renderSetupPage() {
       <section class="setup-card">
         <p class="eyebrow"><span class="dot"></span>Configuración pendiente</p>
         <h1>Falta conectar Supabase.</h1>
-        <p class="setup-card__lead">La app ya está lista, pero <code>config.js</code> todavía tiene los valores de ejemplo. Rellena la URL del proyecto y la publishable key; la lista y los sprites funcionan sin conexión, pero la liga necesita la base de datos.</p>
+        <p class="setup-card__lead">La app ya está lista, pero <code>config.js</code> todavía tiene los valores de ejemplo. Rellena la URL del proyecto y la publishable key; la configuración y el formato funcionan sin conexión, pero la lista y la liga necesitan la base de datos.</p>
         <ol class="setup-steps">
           <li><strong>Crea el proyecto</strong> en Supabase Free y aplica <code>supabase/migrations/0001_schema.sql</code>, <code>0002_rls.sql</code>, <code>0003_functions.sql</code>, <code>0004_realtime.sql</code>, <code>0005_recovery.sql</code>, <code>0006_master_list.sql</code>, <code>0007_master_rpcs.sql</code> y <code>supabase/seed.sql</code>.</li>
           <li><strong>Crea el usuario admin</strong> en Auth y añade su <code>user_id</code> a la tabla <code>admins</code>.</li>
           <li><strong>Rellena</strong> <code>config.js</code> con <code>supabaseUrl</code> y <code>supabaseAnonKey</code>. Nunca pongas la secret key.</li>
           <li><strong>Abre el panel</strong>, crea la liga y comparte el enlace de invitación.</li>
         </ol>
-        <p class="form-hint">Los detalles de despliegue viven en el ticket 10. Los datos de la lista están en <code>data/pokedex.json</code> y se siembran con <code>python tools/build_seed_sql.py</code>.</p>
+        <p class="form-hint">Los detalles de despliegue viven en el ticket 10. Los datos iniciales viven en <code>supabase/seed.sql</code>; <code>data/pokedex.json</code> es el catálogo de tipos y el snapshot de la lista.</p>
         <div class="setup-actions">
           <a class="btn btn--ghost" href="#/rules">Ver el formato</a>
           <a class="btn btn--ghost" href="#/draft">Volver al inicio</a>
@@ -1171,13 +1288,14 @@ function renderLoading() {
 
 function renderNoLeaguePage() {
   const meta = S.catalog.meta;
+  const counts = masterCounts();
   return `
     <section class="page-hero band">
       <div class="band__inner page-hero__grid">
         <div>
           <p class="eyebrow"><span class="dot"></span>Sin liga activa</p>
           <h1>La mesa aún no está abierta.</h1>
-          <p class="page-hero__copy">Cuando el admin cree la liga, aquí aparecerá la inscripción con su enlace. Mientras tanto puedes explorar los ${meta.entryCount} Pokémon, sus precios y tus favoritos.</p>
+          <p class="page-hero__copy">Cuando el admin cree la liga, aquí aparecerá la inscripción con su enlace. Mientras tanto puedes explorar los ${counts.entryCount} Pokémon, sus precios y tus favoritos.</p>
           ${S.isAdmin ? `
             <div class="hero-actions">
               <button class="btn btn--green" type="button" data-action="new-league">Crear liga ${icon("arrow-right")}</button>
@@ -1191,8 +1309,8 @@ function renderNoLeaguePage() {
           `}
         </div>
         <div class="page-hero__stats">
-          <div class="hero-stat"><strong>${meta.entryCount}</strong><span>entradas</span></div>
-          <div class="hero-stat"><strong>${meta.megaCount}</strong><span>Megas</span></div>
+          <div class="hero-stat"><strong>${counts.entryCount}</strong><span>entradas</span></div>
+          <div class="hero-stat"><strong>${counts.megaCount}</strong><span>Megas</span></div>
           <div class="hero-stat"><strong>${meta.rounds}</strong><span>picks por equipo</span></div>
         </div>
       </div>
@@ -2113,7 +2231,7 @@ function renderTeamCard(team, { final }) {
    -------------------------------------------------------------------------- */
 
 function renderRulesPage() {
-  const meta = S.catalog.meta;
+  const counts = masterCounts();
   const config = settings();
   const budgetRule = config.budget === null || config.budget === undefined
     ? "El presupuesto y las plazas se fijan al crear la liga; cada equipo debe cerrar dentro de ese presupuesto."
@@ -2129,8 +2247,8 @@ function renderRulesPage() {
           <p class="page-hero__copy">Esta web organiza el draft y deja los equipos listos. Los combates se juegan fuera: aquí no hay daño, cálculo de coberturas ni recomendaciones de picks.</p>
         </div>
         <div class="page-hero__stats">
-          <div class="hero-stat"><strong>${meta.entryCount}</strong><span>entradas</span></div>
-          <div class="hero-stat"><strong>${meta.megaCount}</strong><span>Megas</span></div>
+          <div class="hero-stat"><strong>${counts.entryCount}</strong><span>entradas</span></div>
+          <div class="hero-stat"><strong>${counts.megaCount}</strong><span>Megas</span></div>
           <div class="hero-stat"><strong>${config.rounds}</strong><span>picks por equipo</span></div>
         </div>
       </div>
@@ -2394,6 +2512,795 @@ function renderRecoverPage() {
   `;
 }
 
+/* --------------------------------------------------------------------------
+   Editor de listas del admin
+   -------------------------------------------------------------------------- */
+
+function currentAdminTab() {
+  if (!S.league) return "master";
+  return S.adminTab === "master" ? "master" : "league";
+}
+
+function listTabReadonly() {
+  return currentAdminTab() === "league"
+    && Boolean(S.league)
+    && S.league.status !== "registration";
+}
+
+function leagueCopyIsAdjusted(copy) {
+  const master = masterEntryById(copy.id);
+  if (!master) return true;
+  return copy.name !== master.name
+    || copy.price !== master.price
+    || copy.isMega !== master.isMega
+    || copy.baseSpecies !== master.baseSpecies
+    || copy.sprite !== master.sprite
+    || copy.types.join("|") !== master.types.join("|");
+}
+
+function listEditorRows() {
+  const tab = currentAdminTab();
+  const source = tab === "master" ? S.masterEntries : S.entries;
+  let rows = [...source];
+  if (tab === "master") {
+    if (S.listFilter === "active") rows = rows.filter((entry) => !entry.retiredAt);
+    else if (S.listFilter === "retired") rows = rows.filter((entry) => Boolean(entry.retiredAt));
+  }
+  const query = normalizeSearch(S.listQuery);
+  if (query) rows = rows.filter((entry) => entry.haystack.includes(query));
+  return rows.sort((a, b) => (a.order || 0) - (b.order || 0));
+}
+
+function listPriceMarkup(value) {
+  return `<span class="list-editor__price"><strong>${Number(value) || 0}</strong><span>PTS</span></span>`;
+}
+
+function listRowMarkup(entry, tab) {
+  const selected = S.listForm
+    && S.listForm.source === tab
+    && S.listForm.entryId === entry.id;
+  const master = tab === "league" ? masterEntryById(entry.id) : entry;
+  const retired = Boolean(master?.retiredAt);
+  const adjusted = tab === "league" && leagueCopyIsAdjusted(entry);
+  return `
+    <button class="list-editor__row${selected ? " is-selected" : ""}${retired ? " is-retired" : ""}" id="list-row-${escapeHTML(entry.id)}" type="button" data-action="list-select" data-source="${tab}" data-id="${escapeHTML(entry.id)}">
+      ${entrySprite(entry, { className: "list-editor__sprite" })}
+      <span class="list-editor__rowmain">
+        <strong>${escapeHTML(entry.name)}</strong>
+        <small>${escapeHTML(typeNames(entry))}${adjusted ? " · ajustada" : ""}${retired ? " · retirada" : ""}</small>
+      </span>
+      ${listPriceMarkup(entry.price)}
+      ${retired ? '<span class="list-editor__dot" title="Retirada de la maestra"></span>' : ""}
+    </button>
+  `;
+}
+
+function renderMasterHistory() {
+  return `
+    <details class="list-editor__history">
+      <summary>Historial de la maestra · ${S.masterHistory.length === 1 ? "último cambio" : `últimos ${S.masterHistory.length} cambios`}</summary>
+      ${S.masterHistory.length ? `
+        <ol class="list-editor__history-list">
+          ${S.masterHistory.map((item) => `
+            <li>
+              <span class="list-editor__history-action">${escapeHTML(item.action)}</span>
+              <div>
+                <p>${escapeHTML(item.summary)}</p>
+                ${item.detail ? `<small>${escapeHTML(historyDetailText(item.detail))}</small>` : ""}
+              </div>
+              <span class="list-editor__history-time">${formatAgo(item.createdAt)}</span>
+            </li>
+          `).join("")}
+        </ol>
+      ` : '<p class="list-editor__empty-note">Todavía no hay cambios registrados.</p>'}
+    </details>
+  `;
+}
+
+function historyDetailText(detail) {
+  if (!detail) return "";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) return detail.join(" · ");
+  return Object.entries(detail)
+    .map(([key, value]) => `${key}: ${Array.isArray(value) ? value.join(", ") : value}`)
+    .join(" · ");
+}
+
+function renderListEditor() {
+  const tab = currentAdminTab();
+  const readonly = listTabReadonly();
+  const rows = listEditorRows();
+  const total = tab === "master" ? S.masterEntries.length : S.entries.length;
+  const counts = masterCounts();
+  const retiredInCopy = S.entries.filter((entry) => masterEntryById(entry.id)?.retiredAt).length;
+  const query = S.listQuery.trim();
+  const filterLabel = tab === "master" ? "Filtrar por estado" : "Entradas de la liga";
+
+  return `
+    <section class="admin-card admin-card--wide admin-card--flush list-editor" aria-label="Editor de listas">
+      <div class="list-editor__top">
+        ${S.league ? `
+          <div class="list-editor__tabs" role="tablist" aria-label="Listas">
+            <button class="list-editor__tab" id="list-tab-league" type="button" role="tab" aria-selected="${tab === "league"}" data-action="list-tab" data-tab="league">Liga <span>${S.entries.length}</span></button>
+            <button class="list-editor__tab" id="list-tab-master" type="button" role="tab" aria-selected="${tab === "master"}" data-action="list-tab" data-tab="master">Maestra <span>${S.masterEntries.length}</span></button>
+          </div>
+        ` : `
+          <div class="list-editor__heading">
+            <p class="list-editor__kicker">Editor</p>
+            <h2 id="list-editor-title">Lista maestra</h2>
+            <p>${counts.entryCount} activas · ${counts.retiredCount} ${counts.retiredCount === 1 ? "retirada" : "retiradas"}</p>
+          </div>
+        `}
+        <div class="list-editor__actions">
+          ${tab === "master" ? `<button class="btn btn--ghost btn--small" type="button" data-action="list-export">${icon("download")} Exportar lista maestra (JSON)</button>` : ""}
+          ${tab === "league" && !readonly ? `<button class="btn btn--ghost btn--small" type="button" data-action="list-open-picker">${icon("plus")} Añadir desde la maestra</button>` : ""}
+          ${readonly ? "" : `<button class="btn btn--primary btn--small" type="button" data-action="list-new">${icon("plus")} Nueva entrada</button>`}
+        </div>
+      </div>
+
+      ${tab === "master" ? "" : renderListBanner()}
+
+      <div class="list-editor__split">
+        <div class="list-editor__list">
+          <div class="list-editor__listhead">
+            <label class="list-editor__search">
+              ${icon("search")}
+              <input class="input" id="list-search" type="search" value="${escapeHTML(S.listQuery)}" placeholder="Buscar por nombre, alias o tipo…" aria-label="Buscar entradas">
+            </label>
+            ${tab === "master" ? `
+              <div class="list-editor__filters" role="group" aria-label="${filterLabel}">
+                <button class="list-editor__filter" id="list-filter-all" type="button" data-action="list-filter" data-filter="all" aria-pressed="${S.listFilter === "all"}">Todas ${S.masterEntries.length}</button>
+                <button class="list-editor__filter" id="list-filter-active" type="button" data-action="list-filter" data-filter="active" aria-pressed="${S.listFilter === "active"}">Activas ${counts.entryCount}</button>
+                <button class="list-editor__filter" id="list-filter-retired" type="button" data-action="list-filter" data-filter="retired" aria-pressed="${S.listFilter === "retired"}">Retiradas ${counts.retiredCount}</button>
+              </div>
+            ` : `
+              <div class="list-editor__meta">${S.entries.length} en la copia · ${retiredInCopy} con aviso · ${rows.length} visibles</div>
+            `}
+            <div class="list-editor__count">${rows.length} de ${total}</div>
+          </div>
+          <div class="list-editor__rows">
+            ${rows.length
+              ? rows.map((entry) => listRowMarkup(entry, tab)).join("")
+              : `<p class="list-editor__empty-note">${query ? `No hay entradas que coincidan con «${escapeHTML(query)}».` : "No hay entradas en esta vista."}</p>`}
+          </div>
+        </div>
+
+        <section class="list-editor__panel" aria-labelledby="list-panel-title">
+          ${S.listForm ? renderListForm() : `
+            <div class="list-editor__emptypanel">
+              ${entrySprite({ name: "?", types: [], sprite: "" })}
+              <div>
+                <h2 id="list-panel-title">Elige una entrada</h2>
+                <p>La ficha se abre aquí, sin modales. Selecciona una fila para editarla o crea una entrada nueva.</p>
+              </div>
+            </div>
+          `}
+        </section>
+      </div>
+
+      ${tab === "master" ? renderMasterHistory() : ""}
+    </section>
+  `;
+}
+
+function renderListBanner() {
+  if (!S.league) return "";
+  if (S.league.status === "registration") {
+    return `
+      <div class="list-editor__banner is-ok">
+        ${icon("check")}
+        <div><strong>Inscripción abierta.</strong> Puedes ajustar precios, nombres y entradas de esta liga hasta que abras el draft. Los cambios de la maestra no tocan las ligas ya creadas.</div>
+      </div>
+    `;
+  }
+  return `
+    <div class="list-editor__banner is-locked">
+      ${icon("lock")}
+      <div><strong>Lista congelada.</strong> El draft ya no está en inscripción: los precios y las entradas de esta liga no se editan. La maestra sigue disponible para la próxima liga.</div>
+    </div>
+  `;
+}
+
+function listSaveLabel(form) {
+  if (form.source === "league" && form.mode === "edit") {
+    return form.saveToMaster ? "Guardar en liga y maestra" : "Guardar solo en la liga";
+  }
+  return form.mode === "new" ? "Crear entrada" : "Guardar cambios";
+}
+
+function renderListSaveControl(form) {
+  if (form.source !== "league" || form.mode === "new") {
+    return `<span class="list-form__note">${form.source === "league" && form.mode === "new" ? "Se creará en la maestra y se copiará a esta liga." : "Los errores del servidor se muestran en la ficha."}</span>`;
+  }
+  const disabled = form.masterRetired || form.readonly;
+  return `
+    <label class="list-form__check${disabled ? " is-disabled" : ""}">
+      <input type="checkbox" name="saveToMaster" ${form.saveToMaster ? "checked" : ""} ${disabled ? "disabled" : ""}>
+      <span>
+        <strong>Guardar también en la lista maestra</strong>
+        <small>${form.masterRetired ? "Retirada en la maestra: solo en esta liga." : "Solo en esta liga si lo desmarcas."}</small>
+      </span>
+    </label>
+  `;
+}
+
+function renderListForm() {
+  const form = S.listForm;
+  const values = form.values;
+  const errors = form.errors || {};
+  const tab = form.source;
+  const readonly = form.readonly;
+  const master = tab === "master" ? masterEntryById(form.entryId) : masterEntryById(form.entryId);
+  const styleSets = tab === "master" ? master?.styleSets || [] : form.styleSets || master?.styleSets || [];
+  const canEditTypes = !styleSets.length && !readonly;
+  const title = form.mode === "new"
+    ? tab === "league" ? "Nueva entrada en la liga" : "Nueva entrada en la maestra"
+    : values.name || master?.name || "Entrada";
+  const preview = {
+    name: values.name || "Nueva entrada",
+    types: values.types,
+    sprite: values.sprite,
+    isMega: values.isMega,
+  };
+  const maxPrice = tab === "league" ? S.league?.budget || 100 : 999;
+  const aliases = tab === "master"
+    ? master?.aliases || []
+    : S.entries.find((entry) => entry.id === form.entryId)?.aliases || [];
+
+  return `
+    <div class="list-editor__panelhead">
+      <div>
+        <p class="list-editor__kicker">${form.mode === "new" ? "Alta" : "Edición"} · ${tab === "master" ? "Maestra" : "Liga"}</p>
+        <h2 id="list-panel-title">${escapeHTML(title)}</h2>
+      </div>
+      <button class="icon-btn" type="button" data-action="list-close-form" aria-label="Cerrar ficha">${icon("close")}</button>
+    </div>
+
+    <div class="list-editor__formscroll">
+      <div id="list-form" class="list-form">
+        ${form.mode === "new" && tab === "league" ? `<div class="list-form__note-box"><strong>Se creará en la lista maestra y se copiará a esta liga.</strong> Una entrada de liga siempre nace de la maestra.</div>` : ""}
+        ${form.masterRetired ? `<div class="list-form__banner is-warn">${icon("alert")}<div><strong>${escapeHTML(master?.name || values.name)} está retirada en la maestra.</strong> Esta copia de la liga sigue existiendo, pero no puedes guardar cambios en la maestra. Elige «Guardar solo en la liga» o restáurala desde la pestaña Maestra.</div></div>` : ""}
+        ${readonly ? `<div class="list-form__banner is-locked">${icon("lock")}<div><strong>Lista congelada.</strong> La liga salió de la inscripción; los campos son de solo lectura.</div></div>` : ""}
+        ${errors._ ? `<div class="form-error">${icon("alert")}<span>${escapeHTML(errors._)}</span></div>` : ""}
+
+        <div class="list-form__preview">
+          ${entrySprite(preview, { className: "list-form__preview-sprite" })}
+          <div>
+            <h3>${escapeHTML(title)}</h3>
+            <p>${form.mode === "new" ? "Los datos se validan al guardar" : `Entrada #${String(master?.order || 0).padStart(3, "0")} · ${form.masterRetired ? "Retirada en la maestra" : "Activa"}`}</p>
+            <div class="list-form__types">${values.types.length ? values.types.map((typeId) => typeTag(typeId)).join("") : '<span class="list-form__muted">Sin tipos</span>'}</div>
+          </div>
+          ${listPriceMarkup(values.price || 0)}
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="list-name">Nombre</label>
+          <input class="input${errors.name ? " is-invalid" : ""}" id="list-name" name="name" type="text" maxlength="100" value="${escapeHTML(values.name)}" ${readonly ? "disabled" : ""} aria-invalid="${Boolean(errors.name)}">
+          ${errors.name ? `<span class="list-form__error">${escapeHTML(errors.name)}</span>` : '<span class="list-form__hint">El nombre anterior se guarda como alias si cambias el actual.</span>'}
+        </div>
+
+        <div class="list-form__pair">
+          <div class="field">
+            <label class="field__label" for="list-price">Precio</label>
+            <input class="input${errors.price ? " is-invalid" : ""}" id="list-price" name="price" type="number" min="1" max="${maxPrice}" value="${escapeHTML(values.price)}" ${readonly ? "disabled" : ""} aria-invalid="${Boolean(errors.price)}">
+            ${errors.price ? `<span class="list-form__error">${escapeHTML(errors.price)}</span>` : `<span class="list-form__hint">Entre 1 y ${maxPrice} pts.${tab === "league" && master ? ` En la maestra: ${master.price} pts.` : ""}</span>`}
+          </div>
+          <div class="field">
+            <label class="field__label" for="list-base">Especie base</label>
+            <input class="input${errors.baseSpecies ? " is-invalid" : ""}" id="list-base" name="baseSpecies" type="text" maxlength="100" value="${escapeHTML(values.baseSpecies)}" ${readonly ? "disabled" : ""} aria-invalid="${Boolean(errors.baseSpecies)}">
+            ${errors.baseSpecies ? `<span class="list-form__error">${escapeHTML(errors.baseSpecies)}</span>` : '<span class="list-form__hint">La especie de la que sale esta entrada.</span>'}
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field__label">Tipos <span class="list-form__typecount">· ${values.types.length} de 2</span></span>
+          ${styleSets.length ? `<div class="list-form__note-box">Oricorio tiene cuatro formas con tipos fijos. En esta ronda no se editan desde aquí; se conservan los tipos de la entrada.</div>` : ""}
+          <div class="list-form__types">
+            ${S.catalog.types.map((type) => `
+              <button class="type-chip" id="list-type-${escapeHTML(type.id)}" type="button" style="${typeStyle(type.id)}" data-action="list-toggle-type" data-type="${escapeHTML(type.id)}" aria-pressed="${values.types.includes(type.id)}" ${canEditTypes ? "" : "disabled"}>${escapeHTML(type.name)}</button>
+            `).join("")}
+          </div>
+          ${errors.types ? `<span class="list-form__error">${escapeHTML(errors.types)}</span>` : ""}
+        </div>
+
+        <label class="list-form__mega">
+          <input type="checkbox" name="isMega" ${values.isMega ? "checked" : ""} ${readonly ? "disabled" : ""}>
+          <span><strong>Es una Mega</strong><small>Se marcará como Mega en la lista y contará para el límite del equipo.</small></span>
+        </label>
+
+        <div class="field">
+          <label class="field__label" for="list-sprite">Sprite (URL)</label>
+          <input class="input${errors.sprite ? " is-invalid" : ""}" id="list-sprite" name="sprite" type="text" value="${escapeHTML(values.sprite)}" placeholder="assets/sprites/pokemon.png" ${readonly ? "disabled" : ""} aria-invalid="${Boolean(errors.sprite)}">
+          ${errors.sprite ? `<span class="list-form__error">${escapeHTML(errors.sprite)}</span>` : '<span class="list-form__hint">Sin subida de imágenes: solo URL. Si falla, la tarjeta muestra la inicial.</span>'}
+        </div>
+
+        ${aliases.length ? `
+          <div class="list-form__note-box">
+            <strong>Alias de búsqueda:</strong>
+            ${aliases.map((alias) => `<span class="list-form__alias">${escapeHTML(alias)}</span>`).join(" ")}
+          </div>
+        ` : ""}
+      </div>
+    </div>
+
+    <div class="list-editor__formfoot">
+      ${readonly ? `
+        <div class="list-form__actions">
+          <span class="list-form__note">Solo lectura: la lista se congeló al abrir el draft.</span>
+          <div class="list-form__buttons">
+            <button class="btn btn--ghost btn--small" type="button" data-action="list-close-form">Cerrar</button>
+          </div>
+        </div>
+      ` : `
+        <div class="list-form__actions">
+          <div class="list-form__side">
+            ${renderListSaveControl(form)}
+            ${tab === "master" && form.mode === "edit" ? (form.retiredAt
+              ? `<button class="btn btn--ghost btn--small" type="button" data-action="list-restore" data-id="${escapeHTML(form.entryId)}">${icon("undo")} Restaurar</button>`
+              : `<button class="btn btn--ghost btn--small" type="button" data-action="list-retire" data-id="${escapeHTML(form.entryId)}">${icon("archive")} Retirar</button>`) : ""}
+            ${tab === "league" && form.mode === "edit" ? `<button class="btn btn--danger btn--small" type="button" data-action="list-remove-league" data-id="${escapeHTML(form.entryId)}">${icon("trash")} Quitar de la liga</button>` : ""}
+          </div>
+          <div class="list-form__buttons">
+            <button class="btn btn--ghost btn--small" type="button" data-action="list-close-form">Cancelar</button>
+            <button class="btn btn--primary btn--small" type="button" data-action="list-save" id="list-save-label">${escapeHTML(listSaveLabel(form))}</button>
+          </div>
+        </div>
+      `}
+    </div>
+  `;
+}
+
+function blankListValues(source) {
+  return {
+    name: "",
+    price: source === "league" && S.league ? Math.min(10, S.league.budget) : 10,
+    types: [],
+    isMega: false,
+    baseSpecies: "",
+    sprite: "",
+    spriteApproximate: false,
+  };
+}
+
+function openListForm({ mode, source, entryId = null }) {
+  if (source === "league" && !S.league) source = "master";
+  let values = blankListValues(source);
+  let styleSets = [];
+  let retiredAt = null;
+  let masterRetired = false;
+
+  if (mode === "edit") {
+    const entry = source === "master"
+      ? masterEntryById(entryId)
+      : S.entries.find((item) => item.id === entryId);
+    if (!entry) return;
+    values = {
+      name: entry.name,
+      price: entry.price,
+      types: [...entry.types],
+      isMega: entry.isMega,
+      baseSpecies: entry.baseSpecies,
+      sprite: entry.sprite,
+      spriteApproximate: Boolean(entry.spriteApproximate),
+    };
+    styleSets = entry.styleSets || [];
+    if (source === "master") {
+      retiredAt = entry.retiredAt;
+    } else {
+      const master = masterEntryById(entryId);
+      styleSets = master?.styleSets || entry.styleSets || [];
+      masterRetired = Boolean(master?.retiredAt);
+      retiredAt = master?.retiredAt || null;
+    }
+  }
+
+  const readonly = source === "league"
+    && Boolean(S.league)
+    && S.league.status !== "registration";
+
+  S.adminTab = source;
+  S.listForm = {
+    mode,
+    source,
+    entryId: mode === "edit" ? entryId : null,
+    values,
+    errors: {},
+    readonly,
+    saveToMaster: source === "league" && mode === "edit" && !masterRetired,
+    masterRetired,
+    retiredAt,
+    styleSets,
+    originalSprite: values.sprite,
+  };
+  render();
+  if (window.matchMedia("(max-width: 860px)").matches) {
+    window.setTimeout(() => {
+      $(".list-editor__panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }
+}
+
+function closeListForm() {
+  S.listForm = null;
+  render();
+}
+
+function syncListFormValues() {
+  if (!S.listForm) return;
+  const values = listFormValuesFromDom();
+  if (!values) return;
+  Object.assign(S.listForm.values, {
+    name: values.name,
+    price: values.price,
+    baseSpecies: values.baseSpecies,
+    sprite: values.sprite,
+    isMega: values.isMega,
+  });
+  S.listForm.saveToMaster = values.saveToMaster;
+}
+
+function listFormValuesFromDom() {
+  const formNode = $("#list-form");
+  if (!formNode) return null;
+  return {
+    name: formNode.querySelector('[name="name"]')?.value.trim() || "",
+    price: Number(formNode.querySelector('[name="price"]')?.value),
+    baseSpecies: formNode.querySelector('[name="baseSpecies"]')?.value.trim() || "",
+    sprite: formNode.querySelector('[name="sprite"]')?.value.trim() || "",
+    isMega: Boolean(formNode.querySelector('[name="isMega"]')?.checked),
+    saveToMaster: Boolean(document.querySelector('[name="saveToMaster"]')?.checked),
+  };
+}
+
+function validateListForm(form, values) {
+  const errors = {};
+  const maxPrice = form.source === "league" ? S.league?.budget || 100 : 999;
+  if (values.name.length < 1 || values.name.length > 100) {
+    errors.name = "El nombre debe tener entre 1 y 100 caracteres.";
+  }
+  if (!Number.isInteger(values.price) || values.price < 1 || values.price > maxPrice) {
+    errors.price = `El precio debe ser un número entero entre 1 y ${maxPrice}.`;
+  }
+  if (form.values.types.length < 1 || form.values.types.length > 2) {
+    errors.types = "Elige uno o dos tipos.";
+  }
+  if (values.isMega && !values.baseSpecies) {
+    errors.baseSpecies = "Una Mega necesita una especie base.";
+  }
+  if (values.sprite && !/^(https?:\/\/|\/|assets\/)/i.test(values.sprite)) {
+    errors.sprite = "El sprite debe ser una URL http(s) o una ruta relativa.";
+  }
+  return errors;
+}
+
+async function saveListForm() {
+  if (!S.listForm) return;
+  const form = S.listForm;
+  const values = listFormValuesFromDom();
+  if (!values) return;
+  Object.assign(form.values, {
+    name: values.name,
+    price: values.price,
+    baseSpecies: values.baseSpecies,
+    sprite: values.sprite,
+    isMega: values.isMega,
+  });
+  form.saveToMaster = values.saveToMaster;
+  const errors = validateListForm(form, values);
+  form.errors = errors;
+  if (Object.keys(errors).length) {
+    render();
+    const first = Object.keys(errors)[0];
+    $("#list-form")?.querySelector(`[name="${first}"]`)?.focus();
+    return;
+  }
+
+  const button = $("#list-save-label");
+  if (button) button.disabled = true;
+  const spriteApproximate = values.sprite === form.originalSprite
+    ? Boolean(form.values.spriteApproximate)
+    : false;
+  const payload = {
+    p_name: values.name,
+    p_price: values.price,
+    p_types: form.values.types,
+    p_is_mega: values.isMega,
+    p_base_species: values.baseSpecies,
+    p_sprite: values.sprite || null,
+    p_sprite_approximate: spriteApproximate,
+  };
+
+  try {
+    let result;
+    if (form.source === "master") {
+      if (form.mode === "new") {
+        result = await supabase.rpc("admin_create_entry", { ...payload, p_league_id: null });
+      } else {
+        result = await supabase.rpc("admin_update_entry", { ...payload, p_entry_id: form.entryId });
+      }
+    } else if (form.mode === "new") {
+      result = await supabase.rpc("admin_create_entry", { ...payload, p_league_id: S.league.id });
+    } else {
+      result = await supabase.rpc("admin_update_league_entry", {
+        ...payload,
+        p_league_id: S.league.id,
+        p_entry_id: form.entryId,
+        p_save_to_master: values.saveToMaster,
+      });
+    }
+    if (result.error) throw result.error;
+
+    const entryId = result.data?.entry?.id
+      || result.data?.league_entry?.entry_id
+      || form.entryId;
+    await refresh();
+    if (entryId) {
+      const source = form.source === "league" && S.league ? "league" : "master";
+      openListForm({ mode: "edit", source, entryId });
+    } else {
+      S.listForm = null;
+      render();
+    }
+    showToast(form.mode === "new" ? "Entrada creada." : "Entrada actualizada.");
+  } catch (error) {
+    const message = errorMessage(error);
+    form.errors = { _: message };
+    render();
+    showToast(message);
+  }
+}
+
+async function toggleListType(typeId) {
+  if (!S.listForm || S.listForm.readonly) return;
+  if (S.listForm.styleSets.length) return;
+  syncListFormValues();
+  const types = S.listForm.values.types;
+  const index = types.indexOf(typeId);
+  if (index >= 0) {
+    types.splice(index, 1);
+  } else {
+    if (types.length >= 2) {
+      showToast("Una entrada solo puede tener dos tipos.");
+      return;
+    }
+    types.push(typeId);
+  }
+  S.listForm.errors = {};
+  render();
+}
+
+async function openListPicker() {
+  if (!S.league || S.league.status !== "registration") return;
+  syncListFormValues();
+  S.pickerQuery = "";
+  openModal({
+    title: "Añadir a la liga",
+    wide: true,
+    body: renderListPickerBody(),
+    actions: [{ label: "Cerrar", variant: "ghost", action: "close" }],
+  });
+}
+
+function pickerCandidates() {
+  const inLeague = new Set(S.entries.map((entry) => entry.id));
+  const available = activeMasterEntries().filter((entry) => !inLeague.has(entry.id));
+  const query = normalizeSearch(S.pickerQuery);
+  const rows = query ? available.filter((entry) => entry.haystack.includes(query)) : available;
+  return { available, rows: rows.sort((a, b) => a.order - b.order) };
+}
+
+function renderListPickerBody() {
+  const { available, rows } = pickerCandidates();
+  const query = S.pickerQuery.trim();
+  return `
+    <div class="list-picker">
+      <label class="list-editor__search">
+        ${icon("search")}
+        <input class="input" id="list-picker-search" type="search" value="${escapeHTML(S.pickerQuery)}" placeholder="Buscar por nombre, alias o tipo…" aria-label="Buscar entradas para añadir" autofocus>
+      </label>
+      <div class="list-picker__meta">
+        <span id="list-picker-count">${rows.length} de ${available.length}</span>
+        <span>Solo entradas activas que aún no están en la copia.</span>
+      </div>
+      <div class="list-picker__results" id="list-picker-results">
+        ${rows.length ? rows.map((entry) => {
+          const tooExpensive = S.league && entry.price > S.league.budget;
+          return `
+          <div class="list-picker__row">
+            ${entrySprite(entry, { className: "list-picker__sprite" })}
+            <div>
+              <strong>${escapeHTML(entry.name)}</strong>
+              <small>${escapeHTML(typeNames(entry))} · ${entry.price} pts · #${String(entry.order).padStart(3, "0")}${tooExpensive ? ` · no cabe en ${S.league.budget} pts` : ""}</small>
+            </div>
+            <button class="btn btn--green btn--small" type="button" data-action="list-picker-add" data-id="${escapeHTML(entry.id)}" ${tooExpensive ? "disabled" : ""}>${tooExpensive ? "No cabe" : "Añadir"}</button>
+          </div>
+        `;
+        }).join("") : `<div class="list-picker__empty">${query ? `No hay entradas que coincidan con «${escapeHTML(query)}».` : "No quedan entradas activas por añadir."}</div>`}
+      </div>
+    </div>
+  `;
+}
+
+function refreshListPickerBody() {
+  const body = $("#modal-body");
+  if (!body || !$("#list-picker-results")) return;
+  body.innerHTML = renderListPickerBody();
+  const input = $("#list-picker-search");
+  if (input) {
+    input.focus({ preventScroll: true });
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+}
+
+async function addEntryToLeague(entryId) {
+  if (!S.league || S.league.status !== "registration") return;
+  try {
+    const { error } = await supabase.rpc("admin_add_league_entry", {
+      p_league_id: S.league.id,
+      p_entry_id: entryId,
+    });
+    if (error) throw error;
+    await refresh();
+    refreshListPickerBody();
+    showToast("Entrada añadida a la liga.");
+  } catch (error) {
+    showToast(errorMessage(error));
+    await refresh();
+    refreshListPickerBody();
+  }
+}
+
+function openRetireEntryDialog(entryId) {
+  const entry = masterEntryById(entryId);
+  if (!entry) return;
+  openConfirm({
+    title: "Retirar entrada",
+    body: `<p><strong>${escapeHTML(entry.name)}</strong> dejará de estar disponible para nuevas ligas y desaparecerá de la vista pública. No se borra: se conserva en la maestra y en las copias existentes.</p>`,
+    confirmLabel: "Retirar entrada",
+    danger: true,
+    onConfirm: async () => {
+      try {
+        const { error } = await supabase.rpc("admin_retire_entry", { p_entry_id: entryId });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        openListForm({ mode: "edit", source: "master", entryId });
+        showToast("Entrada retirada de la lista maestra.");
+      } catch (error) {
+        closeModal();
+        const message = errorMessage(error);
+        if (S.listForm?.entryId === entryId) {
+          S.listForm.errors = { _: message };
+          render();
+        }
+        showToast(message);
+      }
+    },
+  });
+}
+
+function openRestoreEntryDialog(entryId) {
+  const entry = masterEntryById(entryId);
+  if (!entry) return;
+  openConfirm({
+    title: "Restaurar entrada",
+    body: `<p><strong>${escapeHTML(entry.name)}</strong> volverá a estar activa para nuevas ligas. Si otra entrada activa usa su nombre, la restauración se rechaza y tendrás que renombrarla antes.</p>`,
+    confirmLabel: "Restaurar entrada",
+    onConfirm: async () => {
+      try {
+        const { error } = await supabase.rpc("admin_restore_entry", { p_entry_id: entryId });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        openListForm({ mode: "edit", source: "master", entryId });
+        showToast("Entrada restaurada.");
+      } catch (error) {
+        closeModal();
+        const message = errorMessage(error);
+        if (S.listForm?.entryId === entryId) {
+          S.listForm.errors = { _: message };
+          render();
+        }
+        showToast(message);
+      }
+    },
+  });
+}
+
+function openRemoveLeagueEntryDialog(entryId) {
+  const entry = S.entries.find((item) => item.id === entryId);
+  if (!entry || !S.league || S.league.status !== "registration") return;
+  openConfirm({
+    title: "Quitar de la liga",
+    body: `<p><strong>${escapeHTML(entry.name)}</strong> se borrará de la copia de esta liga. Es un borrado real, solo durante la inscripción, y queda registrado en el historial. La lista maestra no cambia.</p>`,
+    confirmLabel: "Quitar de la liga",
+    danger: true,
+    onConfirm: async () => {
+      try {
+        const { error } = await supabase.rpc("admin_remove_league_entry", {
+          p_league_id: S.league.id,
+          p_entry_id: entryId,
+        });
+        if (error) throw error;
+        closeModal();
+        S.listForm = null;
+        await refresh();
+        render();
+        showToast("Entrada quitada de la liga.");
+      } catch (error) {
+        closeModal();
+        const message = errorMessage(error);
+        if (S.listForm?.entryId === entryId) {
+          S.listForm.errors = { _: message };
+          render();
+        }
+        showToast(message);
+      }
+    },
+  });
+}
+
+function exportMasterList() {
+  const counts = masterCounts();
+  const meta = S.catalog.meta;
+  const serverMeta = S.datasetMeta || {};
+  const fallback = new Date().toISOString();
+  const entries = [...S.masterEntries]
+    .sort((a, b) => a.order - b.order)
+    .map((entry) => {
+      const row = {
+        id: entry.id,
+        name: entry.name,
+        order: entry.order,
+        price: entry.price,
+        types: [...entry.types],
+        isMega: entry.isMega,
+        baseSpecies: entry.baseSpecies,
+        aliases: [...entry.aliases],
+        sprite: entry.sprite || null,
+        spriteApproximate: entry.spriteApproximate,
+        retiredAt: entry.retiredAt || null,
+        createdAt: entry.createdAt || fallback,
+        updatedAt: entry.updatedAt || entry.createdAt || fallback,
+      };
+      if (entry.styleSets.length) {
+        row.typeSets = entry.styleSets.map((typeSet) => ({
+          label: typeSet.label,
+          types: [...typeSet.types],
+        }));
+      }
+      return row;
+    });
+
+  const payload = {
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    dataVersion: serverMeta.data_version || meta.dataVersion,
+    meta: {
+      product: meta.product,
+      format: meta.format,
+      rounds: serverMeta.rounds ?? meta.rounds,
+      budget: serverMeta.budget ?? meta.budget,
+      minSpend: serverMeta.budget === undefined ? meta.minSpend : serverMeta.min_spend,
+      minParticipants: serverMeta.min_participants ?? meta.minParticipants,
+    },
+    types: S.catalog.types,
+    entries,
+  };
+
+  const blob = new Blob([`${JSON.stringify(payload, null, 2)}\n`], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  const date = new Date().toISOString().slice(0, 10);
+  link.href = url;
+  link.download = `lista-maestra-${date}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  showToast(`Exportadas ${counts.entryCount} activas y ${counts.retiredCount} retiradas.`);
+}
+
 function renderAdminPage() {
   if (!S.league) {
     return `
@@ -2420,6 +3327,7 @@ function renderAdminPage() {
             <a class="btn btn--ghost btn--small" href="#/draft">Ver la lista</a>
           </div>
         </section>
+        ${renderListEditor()}
       </div>
     `;
   }
@@ -2459,6 +3367,7 @@ function renderAdminPage() {
       </div>
     </section>
     <div class="admin-layout">
+      ${renderListEditor()}
       <section class="admin-card">
         <div class="admin-card__head"><h2>Ahora mismo</h2><span>${STATUS_LABEL[S.league.status]}</span></div>
         ${S.league.status === "registration" ? `
@@ -3448,7 +4357,7 @@ function openNewLeagueDialog() {
         </div>
         <p class="capacity-note" data-settings-recommended>Calculando recomendado…</p>
         <p class="capacity-warning" data-settings-warning hidden></p>
-        <p class="form-hint">Se copiará la lista maestra actual (${S.catalog.meta.entryCount} entradas) y se congelarán sus precios. La liga empieza en inscripción.</p>
+        <p class="form-hint">Se copiará la lista maestra actual (${masterCounts().entryCount} entradas) y se congelarán sus precios. La liga empieza en inscripción.</p>
         <p class="form-error modal__error" id="league-error" hidden></p>
       </form>
     `,
@@ -4183,7 +5092,40 @@ async function handleAction(action, element, event) {
   if (!action) return;
   const id = element?.dataset?.id || null;
 
-  if (action === "detail") {
+  if (action === "list-tab") {
+    S.adminTab = element.dataset.tab === "master" ? "master" : "league";
+    S.listForm = null;
+    S.listQuery = "";
+    S.listFilter = "all";
+    render();
+  } else if (action === "list-filter") {
+    S.listFilter = element.dataset.filter || "all";
+    syncListFormValues();
+    render();
+  } else if (action === "list-select") {
+    const source = element.dataset.source === "master" ? "master" : "league";
+    openListForm({ mode: "edit", source, entryId: id });
+  } else if (action === "list-new") {
+    openListForm({ mode: "new", source: currentAdminTab() });
+  } else if (action === "list-close-form") {
+    closeListForm();
+  } else if (action === "list-toggle-type") {
+    await toggleListType(element.dataset.type);
+  } else if (action === "list-save") {
+    await saveListForm();
+  } else if (action === "list-retire") {
+    openRetireEntryDialog(id);
+  } else if (action === "list-restore") {
+    openRestoreEntryDialog(id);
+  } else if (action === "list-remove-league") {
+    openRemoveLeagueEntryDialog(id);
+  } else if (action === "list-open-picker") {
+    openListPicker();
+  } else if (action === "list-picker-add") {
+    await addEntryToLeague(id);
+  } else if (action === "list-export") {
+    exportMasterList();
+  } else if (action === "detail") {
     event?.preventDefault();
     openEntryDetail(id);
   } else if (action === "pick") {
@@ -4325,6 +5267,11 @@ async function handleAction(action, element, event) {
     await refreshAuth();
     S.isAdmin = false;
     S.recommendedMaxParticipants = null;
+    try {
+      await loadMasterEntries();
+    } catch (error) {
+      /* se conserva la última copia cargada */
+    }
     if (S.view === "admin") navigate("draft");
     else render();
     showToast("Sesión cerrada.");
@@ -4554,6 +5501,7 @@ async function syncRealtime() {
 function scheduleRefresh() {
   window.clearTimeout(realtimeTimer);
   realtimeTimer = window.setTimeout(() => {
+    syncListFormValues();
     refresh();
   }, 160);
 }
@@ -4581,6 +5529,13 @@ function bindEvents() {
     if (event.target === $("#modal")) closeModal();
   });
 
+  $("#modal")?.addEventListener("input", (event) => {
+    if (event.target.id === "list-picker-search") {
+      S.pickerQuery = event.target.value;
+      refreshListPickerBody();
+    }
+  });
+
   $("#modal")?.addEventListener("close", () => {
     document.body.classList.remove("is-locked");
     const callback = S.modalOnClose;
@@ -4599,8 +5554,29 @@ function bindEvents() {
       S.limit = 60;
       window.clearTimeout(searchTimer);
       searchTimer = window.setTimeout(() => renderPoolAndCounts(), 110);
+    } else if (event.target.id === "list-search") {
+      S.listQuery = event.target.value;
+      window.clearTimeout(listSearchTimer);
+      listSearchTimer = window.setTimeout(() => {
+        if (S.view === "admin") {
+          syncListFormValues();
+          render();
+        }
+      }, 120);
     } else if (event.target.id === "recover-secret") {
       S.recoverSecret = event.target.value;
+    } else if (event.target.closest("#list-form")) {
+      const form = event.target.closest("#list-form");
+      if (event.target.name === "name") {
+        const preview = form.querySelector(".list-form__preview h3");
+        const panel = $("#list-panel-title");
+        const value = event.target.value || "Nueva entrada";
+        if (preview) preview.textContent = value;
+        if (panel) panel.textContent = value;
+      } else if (event.target.name === "price") {
+        const price = form.querySelector(".list-form__preview .list-editor__price strong");
+        if (price) price.textContent = String(Number(event.target.value) || 0);
+      }
     } else if (event.target.closest("#admin-settings-form")) {
       const form = event.target.closest("#admin-settings-form");
       const errorNode = form.querySelector("[data-settings-error]");
@@ -4631,6 +5607,13 @@ function bindEvents() {
       commitFavoriteSort();
       renderPoolAndCounts();
       $("[data-fav-sort]")?.focus({ preventScroll: true });
+    } else if (event.target.matches('[name="saveToMaster"]') && S.listForm) {
+      S.listForm.saveToMaster = event.target.checked;
+      const label = $("#list-save-label");
+      if (label) label.textContent = listSaveLabel(S.listForm);
+    } else if (event.target.matches('[name="isMega"]') && S.listForm) {
+      const sprite = document.querySelector(".list-form__preview .sprite-disc");
+      if (sprite) sprite.classList.toggle("sprite-disc--mega", event.target.checked);
     }
   });
 
@@ -4702,6 +5685,9 @@ function bindEvents() {
 
   window.addEventListener("hashchange", () => {
     S.view = parseRoute().view;
+    S.listForm = null;
+    S.listQuery = "";
+    S.listFilter = "all";
     closeModal();
     renderLoading();
     window.scrollTo(0, 0);
@@ -4721,9 +5707,17 @@ function bindEvents() {
     }
   });
 
-  window.addEventListener("online", () => {
+  window.addEventListener("online", async () => {
     S.online = true;
     updateBanner();
+    syncListFormValues();
+    if (S.league && S.view !== "admin" && S.view !== "rules") {
+      try {
+        await loadMasterEntries();
+      } catch (error) {
+        /* refresh mostrará el aviso o conservará la copia */
+      }
+    }
     refresh();
   });
 
@@ -4732,8 +5726,18 @@ function bindEvents() {
     updateBanner();
   });
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && CONFIGURED) refresh();
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "visible" && CONFIGURED) {
+      syncListFormValues();
+      if (S.league && S.view !== "admin" && S.view !== "rules") {
+        try {
+          await loadMasterEntries();
+        } catch (error) {
+          /* refresh mostrará el aviso o conservará la copia */
+        }
+      }
+      refresh();
+    }
   });
 }
 
@@ -4795,11 +5799,23 @@ async function boot() {
   supabase.auth.onAuthStateChange(() => {
     window.setTimeout(async () => {
       await refreshAuth();
+      try {
+        await loadMasterEntries();
+      } catch (error) {
+        /* la recarga normal mostrará el aviso o el error */
+      }
       await refresh();
     }, 0);
   });
 
   await refreshAuth();
+  try {
+    await loadMasterEntries();
+  } catch (error) {
+    S.error = error;
+    renderErrorPage(error);
+    return;
+  }
   await refresh();
 }
 

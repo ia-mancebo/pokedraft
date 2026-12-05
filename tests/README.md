@@ -70,7 +70,11 @@ arnés corre como superusuario y usa un hash de prueba en vez de pgcrypto.
 - `?state=archived#/archive` · archivo.
 - `?state=draft#/recover` · recuperación de acceso; usa el secreto `mock-secret`
   (cualquier otro devuelve error).
-- `&admin=1` · sesión de admin simulada.
+- `&admin=1` · sesión de admin simulada. `#/admin` muestra el editor de listas
+  con pestañas Liga/Maestra; Magikarp está retirada en la maestra pero sigue en
+  la copia de la liga para probar el aviso y «Quitar de la liga».
+- `?noleague=1&admin=1#/admin` · sin liga activa: solo la pestaña Maestra y el
+  bloque de crear liga.
 
 Los ficheros de `tests/` no se publican en Pages.
 
@@ -115,6 +119,31 @@ Los ficheros de `tests/` no se publican en Pages.
 - [ ] Un cambio de presupuesto, precio o baja de entrada que deje sin capacidad
       a los participantes actuales se rechaza.
 - [ ] `start_draft` rechaza una liga que ya no cabe en el recomendado.
+
+### Editor de listas (UI)
+
+- [ ] `/admin` con liga muestra pestañas Liga/Maestra; sin liga solo Maestra y
+      el bloque de crear liga.
+- [ ] Sin liga, la lista pública y el editor muestran la maestra de `entries`
+      (no el snapshot JSON) y cuentan solo las activas.
+- [ ] Buscar por nombre, alias o tipo; los filtros Todas/Activas/Retiradas de
+      Maestra se combinan con la búsqueda.
+- [ ] Alta desde Maestra crea la entrada y no toca la copia de la liga; alta
+      desde Liga la crea en la maestra y la copia en una sola operación.
+- [ ] Editar desde Liga con «Guardar también en la lista maestra» actualiza
+      ambas; desmarcado actualiza solo la copia y el botón lo dice.
+- [ ] Una entrada retirada en la maestra se marca en Liga, el checkbox queda
+      desmarcado y deshabilitado, y se puede quitar de la copia.
+- [ ] Retirar/restaurar desde Maestra; restaurar con nombre ocupado muestra el
+      error del servidor en la ficha.
+- [ ] Oricorio muestra sus cuatro formas con los tipos fijados y deshabilitados.
+- [ ] En draft/final la pestaña Liga es solo lectura y no ofrece alta, quitar ni
+      guardar; Maestra sigue editable.
+- [ ] «Exportar lista maestra (JSON)» descarga activas y retiradas con `order`, `retiredAt`,
+      `createdAt`, `updatedAt` y `typeSets` etiquetados en Oricorio; el fichero
+      se puede importar con `python tools/import_master_export.py export.json`
+      en una copia del repo para regenerar snapshot y seed.
+- [ ] Un sprite con URL rota cae a la inicial sin romper la fila ni la ficha.
 
 ### Presupuesto y plazas (UI)
 

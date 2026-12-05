@@ -4,6 +4,7 @@
         ? params.get("state")
         : "draft";
       const admin = params.get("admin") === "1";
+      const noLeague = params.get("noleague") === "1";
       const isRegistration = state === "registration";
       const isFinal = state === "final" || state === "archived";
       const isDraft = state === "draft";
@@ -63,6 +64,8 @@
       let order = [];
       let picks = [];
       let entries = [];
+      let masterEntries = [];
+      let entryHistory = [];
       let history = [];
       const leagueSettings = { budget: 100, min_spend: null, max_participants: 31 };
 
@@ -92,10 +95,8 @@
           created_at: new Date(Date.now() - (index + 1) * 3600000).toISOString(),
         }));
 
-        entries = catalog.entries.map((entry) => ({
-          id: `e0000000-0000-4000-8000-${String(entry.order).padStart(12, "0")}`,
-          league_id: leagueId,
-          entry_id: entry.id,
+        masterEntries = catalog.entries.map((entry) => ({
+          id: entry.id,
           name: entry.name,
           entry_order: entry.order,
           price: entry.price,
@@ -106,7 +107,50 @@
           aliases: entry.aliases,
           sprite: entry.sprite,
           sprite_approximate: entry.spriteApproximate,
+          retired_at: null,
+          created_at: new Date(Date.now() - 86400000).toISOString(),
+          updated_at: new Date(Date.now() - 86400000).toISOString(),
         }));
+        const retiredSample = masterEntries.find((entry) => entry.id === "magikarp");
+        if (retiredSample) {
+          retiredSample.retired_at = new Date(Date.now() - 43200000).toISOString();
+          retiredSample.updated_at = retiredSample.retired_at;
+        }
+
+        entries = masterEntries.map((entry) => ({
+          id: `e0000000-0000-4000-8000-${String(entry.entry_order).padStart(12, "0")}`,
+          league_id: leagueId,
+          entry_id: entry.id,
+          name: entry.name,
+          entry_order: entry.entry_order,
+          price: entry.price,
+          types: entry.types,
+          type_sets: entry.type_sets,
+          is_mega: entry.is_mega,
+          base_species: entry.base_species,
+          aliases: entry.aliases,
+          sprite: entry.sprite,
+          sprite_approximate: entry.sprite_approximate,
+        }));
+
+        entryHistory = [
+          {
+            id: 2,
+            entry_id: "magikarp",
+            action: "retired",
+            summary: "Entrada retirada: Magikarp",
+            detail: { name: "Magikarp", price: 1 },
+            created_at: new Date(Date.now() - 43200000).toISOString(),
+          },
+          {
+            id: 1,
+            entry_id: "meowth",
+            action: "created",
+            summary: "Entrada creada: Meowth",
+            detail: { name: "Meowth", price: 1 },
+            created_at: new Date(Date.now() - 86400000).toISOString(),
+          },
+        ];
 
         order = isRegistration ? [] : snake(participants.map((p) => p.id), 10);
 
@@ -224,7 +268,10 @@
       function recommendedMax(budget, minSpend, rounds) {
         if (!Number.isInteger(budget) || budget <= 0 || !Number.isInteger(rounds) || rounds <= 0) return 0;
         if (minSpend !== null && (!Number.isInteger(minSpend) || minSpend < 0 || minSpend > budget)) return 0;
-        const prices = entries.map((entry) => entry.price).sort((a, b) => a - b);
+        const prices = masterEntries
+          .filter((entry) => !entry.retired_at)
+          .map((entry) => entry.price)
+          .sort((a, b) => a - b);
         const max = Math.min(100, Math.floor(prices.length / rounds));
         if (max < 1) return 0;
         const descending = [...prices].reverse();
@@ -241,6 +288,106 @@
         return { __error: { status: 400, message } };
       }
 
+      function masterById(id) {
+        return masterEntries.find((entry) => entry.id === id) || null;
+      }
+
+      function copyByEntryId(id) {
+        return entries.find((entry) => entry.entry_id === id) || null;
+      }
+
+      function slugify(value) {
+        const base = String(value || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-+|-+$/g, "");
+        return base || "entrada";
+      }
+
+      function nextEntryId(name) {
+        const base = slugify(name);
+        let id = base;
+        let suffix = 1;
+        while (masterById(id)) {
+          suffix += 1;
+          id = `${base}-${suffix}`;
+        }
+        return id;
+      }
+
+      function logEntry(entryId, action, summary, detail) {
+        entryHistory.unshift({
+          id: (entryHistory[0]?.id || 0) + 1,
+          entry_id: entryId,
+          action,
+          summary,
+          detail: detail || null,
+          created_at: new Date().toISOString(),
+        });
+      }
+
+      function masterNameTaken(name, excludeId = null) {
+        const key = String(name).trim().toLowerCase();
+        return masterEntries.some((entry) => !entry.retired_at
+          && entry.id !== excludeId
+          && (entry.name.toLowerCase() === key
+            || (entry.aliases || []).some((alias) => alias.toLowerCase() === key)));
+      }
+
+      function masterFieldsFromBody(body) {
+        return {
+          name: String(body.p_name || "").trim(),
+          price: Number(body.p_price),
+          types: Array.isArray(body.p_types) ? body.p_types : [],
+          is_mega: Boolean(body.p_is_mega),
+          base_species: String(body.p_base_species || "").trim(),
+          sprite: body.p_sprite ? String(body.p_sprite) : null,
+          sprite_approximate: Boolean(body.p_sprite_approximate),
+        };
+      }
+
+      function validateMasterFields(fields, maxPrice) {
+        if (!fields.name || fields.name.length > 100) {
+          return "El nombre debe tener entre 1 y 100 caracteres.";
+        }
+        if (!Number.isInteger(fields.price) || fields.price < 1 || fields.price > maxPrice) {
+          return `El precio debe estar entre 1 y ${maxPrice}.`;
+        }
+        if (fields.types.length < 1 || fields.types.length > 2) {
+          return "Cada entrada debe tener uno o dos tipos.";
+        }
+        if (new Set(fields.types).size !== fields.types.length) {
+          return "No se puede repetir un tipo.";
+        }
+        if (fields.is_mega && !fields.base_species) {
+          return "Una Mega necesita una especie base.";
+        }
+        if (fields.sprite && !/^(https?:\/\/|\/|assets\/)/i.test(fields.sprite)) {
+          return "El sprite debe ser una URL http(s) o una ruta relativa.";
+        }
+        return null;
+      }
+
+      function copyFieldsFromMaster(master, copyOrder) {
+        return {
+          id: crypto.randomUUID(),
+          league_id: leagueId,
+          entry_id: master.id,
+          name: master.name,
+          entry_order: copyOrder,
+          price: master.price,
+          types: [...master.types],
+          type_sets: master.type_sets,
+          is_mega: master.is_mega,
+          base_species: master.base_species,
+          aliases: [...(master.aliases || [])],
+          sprite: master.sprite,
+          sprite_approximate: master.sprite_approximate,
+        };
+      }
+
       function responseFor(url, init) {
         const accept = String(init?.headers?.Accept || init?.headers?.accept || "");
         const objectMode = accept.includes("vnd.pgrst.object+json");
@@ -255,6 +402,215 @@
           const rounds = Number(body.p_rounds) || 10;
           const min = normalizeMin(body.p_min_spend);
           return recommendedMax(budget, min, rounds);
+        }
+        if (path === "rpc/admin_create_entry") {
+          const body = bodyOf(init);
+          const fields = masterFieldsFromBody(body);
+          const leagueIdBody = body.p_league_id || null;
+          const maxPrice = leagueIdBody ? leagueSettings.budget : 999;
+          const error = validateMasterFields(fields, maxPrice);
+          if (error) return settingsError(error);
+          if (masterNameTaken(fields.name)) {
+            return settingsError("Ya hay una entrada activa con ese nombre o alias.");
+          }
+          if (leagueIdBody && state !== "registration") {
+            return settingsError("La lista de la liga solo se puede editar durante la inscripción.");
+          }
+          const now = new Date().toISOString();
+          const master = {
+            id: nextEntryId(fields.name),
+            name: fields.name,
+            entry_order: masterEntries.reduce((max, entry) => Math.max(max, entry.entry_order), 0) + 1,
+            price: fields.price,
+            types: fields.types,
+            type_sets: null,
+            is_mega: fields.is_mega,
+            base_species: fields.base_species || fields.name,
+            aliases: [],
+            sprite: fields.sprite,
+            sprite_approximate: fields.sprite_approximate,
+            retired_at: null,
+            created_at: now,
+            updated_at: now,
+          };
+          masterEntries.push(master);
+          logEntry(master.id, "created", `Entrada creada: ${master.name}`, { name: master.name, price: master.price });
+          let copy = null;
+          if (leagueIdBody) {
+            copy = copyFieldsFromMaster(
+              master,
+              entries.reduce((max, entry) => Math.max(max, entry.entry_order), 0) + 1
+            );
+            entries.push(copy);
+            history.unshift({
+              id: (history[0]?.id || 0) + 1,
+              league_id: leagueId,
+              kind: "entry",
+              text: `Se añadió ${master.name} a la lista de la liga`,
+              detail: "Desde la lista maestra",
+              created_at: now,
+            });
+          }
+          return { entry: master, league_entry: copy };
+        }
+        if (path === "rpc/admin_update_entry") {
+          const body = bodyOf(init);
+          const master = masterById(body.p_entry_id);
+          if (!master) return settingsError("La entrada no existe.");
+          const fields = masterFieldsFromBody(body);
+          const error = validateMasterFields(fields, 999);
+          if (error) return settingsError(error);
+          if (!master.retired_at && masterNameTaken(fields.name, master.id)) {
+            return settingsError("Ya hay una entrada activa con ese nombre o alias.");
+          }
+          let aliases = [...(master.aliases || [])];
+          if (fields.name.toLowerCase() !== master.name.toLowerCase()) {
+            const oldKey = master.name.toLowerCase();
+            aliases = aliases.filter((alias) => alias.toLowerCase() !== fields.name.toLowerCase());
+            if (!aliases.some((alias) => alias.toLowerCase() === oldKey)) aliases.push(master.name);
+          }
+          Object.assign(master, fields, {
+            aliases,
+            base_species: fields.base_species || fields.name,
+            updated_at: new Date().toISOString(),
+          });
+          logEntry(master.id, "updated", `Entrada actualizada: ${master.name}`, {
+            name: master.name,
+            price: master.price,
+            types: master.types,
+          });
+          return { entry: master };
+        }
+        if (path === "rpc/admin_retire_entry") {
+          const body = bodyOf(init);
+          const master = masterById(body.p_entry_id);
+          if (!master) return settingsError("La entrada no existe.");
+          if (master.retired_at) return settingsError("La entrada ya está retirada.");
+          master.retired_at = new Date().toISOString();
+          master.updated_at = master.retired_at;
+          logEntry(master.id, "retired", `Entrada retirada: ${master.name}`, { name: master.name });
+          return { entry: master };
+        }
+        if (path === "rpc/admin_restore_entry") {
+          const body = bodyOf(init);
+          const master = masterById(body.p_entry_id);
+          if (!master) return settingsError("La entrada no existe.");
+          if (!master.retired_at) return settingsError("La entrada no está retirada.");
+          if (masterNameTaken(master.name, master.id)) {
+            return settingsError("Ya hay una entrada activa con ese nombre o alias.");
+          }
+          master.retired_at = null;
+          master.updated_at = new Date().toISOString();
+          logEntry(master.id, "restored", `Entrada restaurada: ${master.name}`, { name: master.name });
+          return { entry: master };
+        }
+        if (path === "rpc/admin_add_league_entry") {
+          if (state !== "registration") {
+            return settingsError("La lista de la liga solo se puede editar durante la inscripción.");
+          }
+          const body = bodyOf(init);
+          const master = masterById(body.p_entry_id);
+          if (!master) return settingsError("La entrada no existe en la lista maestra.");
+          if (master.retired_at) return settingsError("La entrada está retirada de la lista maestra.");
+          if (copyByEntryId(master.id)) return settingsError("Esa entrada ya está en la liga.");
+          if (master.price > leagueSettings.budget) {
+            return settingsError(`El precio de la entrada (${master.price}) supera el presupuesto de la liga (${leagueSettings.budget}).`);
+          }
+          const copy = copyFieldsFromMaster(
+            master,
+            entries.reduce((max, entry) => Math.max(max, entry.entry_order), 0) + 1
+          );
+          entries.push(copy);
+          history.unshift({
+            id: (history[0]?.id || 0) + 1,
+            league_id: leagueId,
+            kind: "entry",
+            text: `Se añadió ${master.name} a la lista de la liga`,
+            detail: "Desde la lista maestra",
+            created_at: new Date().toISOString(),
+          });
+          return { league_entry: copy };
+        }
+        if (path === "rpc/admin_update_league_entry") {
+          if (state !== "registration") {
+            return settingsError("La lista de la liga solo se puede editar durante la inscripción.");
+          }
+          const body = bodyOf(init);
+          const copy = copyByEntryId(body.p_entry_id);
+          if (!copy) return settingsError("La entrada no está en esta liga.");
+          const saveToMaster = Boolean(body.p_save_to_master);
+          const maxPrice = saveToMaster ? Math.min(leagueSettings.budget, 999) : leagueSettings.budget;
+          const fields = masterFieldsFromBody(body);
+          const error = validateMasterFields(fields, maxPrice);
+          if (error) return settingsError(error);
+          const master = masterById(body.p_entry_id);
+          if (saveToMaster) {
+            if (!master) return settingsError("La entrada ya no está en la lista maestra.");
+            if (master.retired_at) {
+              return settingsError("La entrada está retirada de la lista maestra. Restáurala antes de guardar en ambas.");
+            }
+            if (masterNameTaken(fields.name, master.id)) {
+              return settingsError("Ya hay una entrada activa con ese nombre o alias.");
+            }
+            let masterAliases = [...(master.aliases || [])];
+            if (fields.name.toLowerCase() !== master.name.toLowerCase()) {
+              const oldKey = master.name.toLowerCase();
+              masterAliases = masterAliases.filter((alias) => alias.toLowerCase() !== fields.name.toLowerCase());
+              if (!masterAliases.some((alias) => alias.toLowerCase() === oldKey)) masterAliases.push(master.name);
+            }
+            Object.assign(master, fields, {
+              aliases: masterAliases,
+              base_species: fields.base_species || fields.name,
+              updated_at: new Date().toISOString(),
+            });
+            copy.aliases = [...masterAliases];
+            logEntry(master.id, "updated", `Entrada actualizada: ${master.name}`, {
+              name: master.name,
+              price: master.price,
+              types: master.types,
+            });
+          }
+          let copyAliases = [...(copy.aliases || [])];
+          if (!saveToMaster && fields.name.toLowerCase() !== copy.name.toLowerCase()) {
+            const oldKey = copy.name.toLowerCase();
+            copyAliases = copyAliases.filter((alias) => alias.toLowerCase() !== fields.name.toLowerCase());
+            if (!copyAliases.some((alias) => alias.toLowerCase() === oldKey)) copyAliases.push(copy.name);
+          }
+          if (saveToMaster) copyAliases = [...(master.aliases || [])];
+          Object.assign(copy, fields, {
+            aliases: copyAliases,
+            base_species: fields.base_species || fields.name,
+          });
+          history.unshift({
+            id: (history[0]?.id || 0) + 1,
+            league_id: leagueId,
+            kind: "entry",
+            text: `Se actualizó ${copy.name} ${saveToMaster ? "en la liga y en la maestra" : "en la liga"}`,
+            detail: `Precio ${copy.price} pts`,
+            created_at: new Date().toISOString(),
+          });
+          return { league_entry: copy, entry: saveToMaster ? master : null };
+        }
+        if (path === "rpc/admin_remove_league_entry") {
+          if (state !== "registration") {
+            return settingsError("La lista de la liga solo se puede editar durante la inscripción.");
+          }
+          const body = bodyOf(init);
+          const index = entries.findIndex((entry) => entry.entry_id === body.p_entry_id);
+          if (index < 0) return settingsError("La entrada no está en esta liga.");
+          if (picks.some((pick) => pick.league_entry_id === entries[index].id)) {
+            return settingsError("No se puede quitar una entrada que ya tiene picks.");
+          }
+          const [removed] = entries.splice(index, 1);
+          history.unshift({
+            id: (history[0]?.id || 0) + 1,
+            league_id: leagueId,
+            kind: "entry",
+            text: `Se quitó ${removed.name} de la lista de la liga`,
+            detail: "Solo de la liga",
+            created_at: new Date().toISOString(),
+          });
+          return { removed: true, entry_id: body.p_entry_id };
         }
         if (path === "rpc/admin_update_league_settings") {
           if (state !== "registration") {
@@ -397,15 +753,43 @@
           return admin ? (objectMode ? { user_id: sessionUser.id } : [{ user_id: sessionUser.id }]) : null;
         }
         if (path === "leagues") {
+          if (noLeague) return objectMode ? null : [];
           return objectMode ? leagueRow() : [leagueRow()];
         }
-        if (path === "league_entries") return entries;
-        if (path === "participants") return participants;
-        if (path === "league_order") return order;
-        if (path === "picks") return picks;
+        if (path === "entries") {
+          return admin ? masterEntries : masterEntries.filter((entry) => !entry.retired_at);
+        }
+        if (path === "dataset_meta") {
+          const active = masterEntries.filter((entry) => !entry.retired_at);
+          return {
+            singleton: true,
+            schema_version: 1,
+            data_version: "2026-12-05",
+            product: "Draft Nacional Dobles",
+            format: "National Dex Doubles",
+            entry_count: active.length,
+            mega_count: active.filter((entry) => entry.is_mega).length,
+            min_participants: 8,
+            max_participants: leagueSettings.max_participants,
+            recommended_max_participants: recommendedMax(leagueSettings.budget, leagueSettings.min_spend, 10),
+            rounds: 10,
+            budget: leagueSettings.budget,
+            min_spend: leagueSettings.min_spend,
+            types: catalog.types,
+            updated_at: new Date().toISOString(),
+          };
+        }
+        if (path === "entry_history") return admin ? entryHistory : [];
+        if (path === "league_entries") return noLeague ? [] : entries;
+        if (path === "participants") return noLeague ? [] : participants;
+        if (path === "league_order") return noLeague ? [] : order;
+        if (path === "picks") return noLeague ? [] : picks;
         if (path === "penalty_queue") return [];
-        if (path === "history") return history;
-        if (path === "league_invite_tokens") return objectMode ? { token: "demo-token-1234" } : [{ token: "demo-token-1234" }];
+        if (path === "history") return noLeague ? [] : history;
+        if (path === "league_invite_tokens") {
+          if (noLeague) return objectMode ? null : [];
+          return objectMode ? { token: "demo-token-1234" } : [{ token: "demo-token-1234" }];
+        }
         if (path.startsWith("rpc/")) {
           const name = path.slice(4);
           return rpcResults[name] ?? { ok: true };
@@ -446,6 +830,8 @@
         get catalog() { return catalog; },
         get participants() { return participants; },
         get entries() { return entries; },
+        get masterEntries() { return masterEntries; },
+        get entryHistory() { return entryHistory; },
         get picks() { return picks; },
       };
 

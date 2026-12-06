@@ -1108,22 +1108,12 @@ function updateHeader() {
   if (chip) {
     let label = "";
     let title = "";
-    if (S.view === "archive" && !S.archiveId) {
-      const archivedLeague = S.identity && S.archivedList
-        ? S.archivedList.find((league) => league.id === S.identity.leagueId)
-        : null;
-      if (archivedLeague) {
-        label = `${S.identity.name} · tú`;
-        title = `Estás dentro de ${archivedLeague.name} (archivada).`;
-      }
-    } else {
-      const participant = S.league
-        ? S.participants.find((item) => isOwnParticipant(item.id))
-        : null;
-      if (participant) {
-        label = `${participant.name} · tú`;
-        title = `Estás dentro como ${participant.name} en ${S.league.name}.`;
-      }
+    const participant = S.league
+      ? S.participants.find((item) => isOwnParticipant(item.id))
+      : null;
+    if (participant) {
+      label = `${participant.name} · tú`;
+      title = `Estás dentro como ${participant.name} en ${S.league.name}.`;
     }
     chip.hidden = !label;
     chip.innerHTML = label
@@ -1516,6 +1506,7 @@ function renderAdminSettingsCard({ adminCard = false } = {}) {
   return `
     <section class="${sectionClass}">
       <div class="${headClass}"><h2>Liga, presupuesto y plazas</h2><span>${locked ? "Solo lectura" : "Inscripción"}</span></div>
+      <div class="settings-card__body">
       ${locked ? `
         <div class="settings-summary">
           <p><span>Nombre</span><strong>${escapeHTML(S.league.name)}</strong></p>
@@ -1554,6 +1545,7 @@ function renderAdminSettingsCard({ adminCard = false } = {}) {
           </div>
         </form>
       `}
+      </div>
     </section>
   `;
 }
@@ -5740,17 +5732,7 @@ function bindEvents() {
   });
 
   $("#identity-chip")?.addEventListener("click", () => {
-    if (!S.league) {
-      if (
-        S.view === "archive"
-        && !S.archiveId
-        && S.identity
-        && S.archivedList?.some((league) => league.id === S.identity.leagueId)
-      ) {
-        window.location.hash = `#/archive/${S.identity.leagueId}`;
-      }
-      return;
-    }
+    if (!S.league) return;
     if (S.league.status === "registration") openSelfRenameDialog();
     else {
       const participant = S.participants.find((item) => isOwnParticipant(item.id));

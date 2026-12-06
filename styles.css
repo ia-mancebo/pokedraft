@@ -6185,6 +6185,10 @@ body.is-dragging-favorite {
   line-height: 1.45;
 }
 
+.rail-card .settings-card__body {
+  padding: 4px 15px 15px;
+}
+
 .capacity-note .icon {
   flex: none;
   width: 15px;
@@ -6272,6 +6276,10 @@ body.is-dragging-favorite {
 @media (max-width: 1020px) {
   .draft-rail .settings-card {
     grid-column: 1 / -1;
+  }
+
+  .draft-rail .settings-card .settings-grid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
 }
 

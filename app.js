@@ -1143,7 +1143,7 @@ function updateHeader() {
         title = `Estás dentro como ${membership.participant.name} en ${membership.league.name}.`;
       }
     } else {
-      const participant = S.league
+      const participant = S.league && S.league.status !== "archived"
         ? S.participants.find((item) => isOwnParticipant(item.id))
         : null;
       if (participant) {

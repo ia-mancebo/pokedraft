@@ -70,7 +70,7 @@ const S = {
   queue: [],
   history: [],
   archivedList: null,
-  archivedIdentity: null,
+  identityMembership: null,
   inviteInfo: null,
   identity: null,
   inviteToken: null,
@@ -645,7 +645,7 @@ function clearLeagueData() {
   S.queue = [];
   S.history = [];
   S.inviteInfo = null;
-  S.archivedIdentity = null;
+  S.identityMembership = null;
   S.isArchiveView = false;
   if (S.listForm?.source === "league") S.listForm = null;
 }
@@ -733,19 +733,28 @@ async function loadArchivedList() {
     .order("archived_at", { ascending: false });
   if (result.error) throw result.error;
   S.archivedList = result.data.map(normalizeLeague);
-  S.archivedIdentity = null;
+  S.identityMembership = null;
   if (S.identity) {
-    const league = S.archivedList.find((item) => item.id === S.identity.leagueId);
-    if (league) {
+    const leagueResult = await supabase
+      .from("leagues")
+      .select("id,name,status")
+      .eq("id", S.identity.leagueId)
+      .maybeSingle();
+    if (!leagueResult.error && leagueResult.data) {
       const participants = await supabase
         .from("participants")
         .select("id,name")
-        .eq("league_id", league.id)
+        .eq("league_id", leagueResult.data.id)
         .eq("id", S.identity.participantId);
       if (!participants.error) {
         const participant = (participants.data || [])
           .find((item) => item.id === S.identity.participantId);
-        if (participant) S.archivedIdentity = { league, participant };
+        if (participant) {
+          S.identityMembership = {
+            league: normalizeLeague(leagueResult.data),
+            participant,
+          };
+        }
       }
     }
   }
@@ -809,7 +818,7 @@ async function doRefresh() {
   S.view = route.view;
   S.archiveId = route.id || null;
   S.notice = null;
-  S.archivedIdentity = null;
+  S.identityMembership = null;
 
   if (route.view === "archive" && route.id) {
     await loadArchivedLeague(route.id);
@@ -1128,9 +1137,12 @@ function updateHeader() {
     let label = "";
     let title = "";
     if (S.view === "archive" && !S.archiveId) {
-      if (S.archivedIdentity) {
-        label = `${S.archivedIdentity.participant.name} · tú`;
-        title = `Estás dentro de ${S.archivedIdentity.league.name} (archivada).`;
+      if (S.identityMembership) {
+        const membership = S.identityMembership;
+        label = `${membership.participant.name} · tú`;
+        title = membership.league.status === "archived"
+          ? `Estás dentro de ${membership.league.name} (archivada).`
+          : `Estás dentro como ${membership.participant.name} en ${membership.league.name}.`;
       }
     } else {
       const participant = S.league
@@ -5759,8 +5771,11 @@ function bindEvents() {
 
   $("#identity-chip")?.addEventListener("click", () => {
     if (!S.league) {
-      if (S.view === "archive" && !S.archiveId && S.archivedIdentity) {
-        window.location.hash = `#/archive/${S.archivedIdentity.league.id}`;
+      if (S.view === "archive" && !S.archiveId && S.identityMembership) {
+        const membership = S.identityMembership;
+        window.location.hash = membership.league.status === "archived"
+          ? `#/archive/${membership.league.id}`
+          : "#/draft";
       }
       return;
     }

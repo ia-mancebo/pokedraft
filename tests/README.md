@@ -74,7 +74,9 @@ arnés corre como superusuario y usa un hash de prueba en vez de pgcrypto.
   con pestañas Liga/Maestra; Magikarp está retirada en la maestra pero sigue en
   la copia de la liga para probar el aviso y «Quitar de la liga». La copia
   conserva Mew en el 296 sin entrada en la maestra: su ficha debe mostrar
-  «Solo en esta liga» y el checkbox de la maestra desactivado.
+  «Solo en esta liga» y el checkbox de la maestra desactivado. La tarjeta «Liga,
+  presupuesto y plazas» permite renombrar; «Cancelar liga» archiva y deja el
+  panel sin liga activa.
 - `?noleague=1&admin=1#/admin` · sin liga activa: solo la pestaña Maestra y el
   bloque de crear liga.
 
@@ -147,7 +149,7 @@ Los ficheros de `tests/` no se publican en Pages.
       en una copia del repo para regenerar snapshot y seed.
 - [ ] Un sprite con URL rota cae a la inicial sin romper la fila ni la ficha.
 
-### Presupuesto y plazas (UI)
+### Liga, presupuesto y plazas (UI)
 
 - [ ] Crear liga con presupuesto 100, mínimo vacío y máximo rellenado con el
       recomendado (31 con la lista actual); el diálogo muestra «Recomendado: 31».
@@ -155,9 +157,13 @@ Los ficheros de `tests/` no se publican en Pages.
       el debounce y actualiza el máximo solo si no se ha tocado; si el máximo
       escrito supera el recomendado aparece el aviso rojo antes de guardar.
 - [ ] Un recomendado menor que 8 bloquea la creación con error rojo.
-- [ ] Editar presupuesto, mínimo y máximo desde la tarjeta «Presupuesto y
-      plazas» en inscripción; al guardar se refresca y se usa el recomendado
-      devuelto por el backend.
+- [ ] Editar nombre, presupuesto, mínimo y máximo desde la tarjeta «Liga,
+      presupuesto y plazas» en inscripción; el nombre vacío se rechaza y un
+      fallo de capacidad no deja el nombre cambiado a medias.
+- [ ] «Cancelar liga» en inscripción pide escribir CANCELAR, archiva la liga,
+      conserva participantes/picks/historial en el archivo y deja el panel sin
+      liga activa para crear otra. Fuera de inscripción no se ofrece y la RPC la
+      rechaza.
 - [ ] Bajar el máximo por debajo de los participantes actuales o dejar el
       recomendado por debajo de ellos bloquea con un mensaje que explica subir
       el presupuesto o ajustar el mínimo/lista; el error del backend aparece

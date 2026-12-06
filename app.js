@@ -1515,9 +1515,10 @@ function renderAdminSettingsCard({ adminCard = false } = {}) {
           : "";
   return `
     <section class="${sectionClass}">
-      <div class="${headClass}"><h2>Presupuesto y plazas</h2><span>${locked ? "Solo lectura" : "Inscripción"}</span></div>
+      <div class="${headClass}"><h2>Liga, presupuesto y plazas</h2><span>${locked ? "Solo lectura" : "Inscripción"}</span></div>
       ${locked ? `
         <div class="settings-summary">
+          <p><span>Nombre</span><strong>${escapeHTML(S.league.name)}</strong></p>
           <p><span>Presupuesto</span><strong>${escapeHTML(budgetRangeLabel(config))}</strong></p>
           <p><span>Mínimo</span><strong>${escapeHTML(minimumLabel(config))}</strong></p>
           <p><span>Plazas</span><strong>${participants} / ${config.maxParticipants}</strong></p>
@@ -1526,6 +1527,10 @@ function renderAdminSettingsCard({ adminCard = false } = {}) {
         <p class="capacity-note">${icon("lock")} Los ajustes quedan bloqueados al abrir el draft.</p>
       ` : `
         <form class="settings-form" id="admin-settings-form" novalidate data-recommended="${recommended === null ? "" : recommended}">
+          <div class="field">
+            <label class="field__label" for="admin-league-name">Nombre de la liga</label>
+            <input class="input" id="admin-league-name" name="name" type="text" maxlength="100" value="${escapeHTML(S.league.name)}" required>
+          </div>
           <div class="settings-grid">
             <label class="field">
               <span class="field__label">Presupuesto máximo</span>
@@ -3464,6 +3469,19 @@ function renderAdminPage() {
         ${renderHistory()}
       </section>
 
+      ${S.league.status === "registration" ? `
+        <section class="admin-card danger-card">
+          <div class="admin-card__head"><h2>Cancelar liga</h2><span>Inscripción</span></div>
+          <p class="danger-copy">Archiva esta liga y libera el hueco para crear otra. Se conservan participantes, picks e historial en el archivo; no se puede restaurar desde la app.</p>
+          <div class="danger-actions">
+            <button class="danger-action" type="button" data-action="cancel-league">
+              <strong>Cancelar liga</strong>
+              <span>Pide escribir CANCELAR. El enlace deja de funcionar y podrás crear una liga nueva.</span>
+            </button>
+          </div>
+        </section>
+      ` : ""}
+
       ${(draftStatus || final) ? `
         <section class="admin-card danger-card">
           <div class="admin-card__head"><h2>Reiniciar</h2><span>Acciones destructivas</span></div>
@@ -4159,6 +4177,7 @@ function recoveryLink(secret) {
 }
 
 function readSettingsForm(form) {
+  const nameInput = form.querySelector('[name="name"]');
   const budgetInput = form.querySelector('[name="budget"]');
   const minInput = form.querySelector('[name="minSpend"]');
   const maxInput = form.querySelector('[name="maxParticipants"]');
@@ -4166,6 +4185,7 @@ function readSettingsForm(form) {
   const minText = minInput ? minInput.value.trim() : "";
   const maxText = maxInput ? maxInput.value.trim() : "";
   return {
+    name: nameInput ? nameInput.value.trim() : "",
     budget: /^\d+$/.test(budgetText) ? Number(budgetText) : null,
     minSpend: minText === "" ? null : (/^\d+$/.test(minText) ? Number(minText) : null),
     maxParticipants: /^\d+$/.test(maxText) ? Number(maxText) : null,
@@ -4280,6 +4300,10 @@ async function handleAdminSettingsSubmit(form) {
   const values = readSettingsForm(form);
   const participants = S.participants.length;
 
+  if (values.name.length < 1 || values.name.length > 100) {
+    showSettingsError(form, "La liga necesita un nombre de 1 a 100 caracteres.", "name");
+    return;
+  }
   if (values.budget === null || values.budget <= 0) {
     showSettingsError(form, "El presupuesto debe ser un número entero mayor que 0.", "budget");
     return;
@@ -4325,8 +4349,9 @@ async function handleAdminSettingsSubmit(form) {
       showToast(message);
       return;
     }
-    const { data, error } = await supabase.rpc("admin_update_league_settings", {
+    const { data, error } = await supabase.rpc("admin_update_league", {
       p_league_id: S.league.id,
+      p_name: values.name,
       p_budget: values.budget,
       p_min_spend: values.minSpend === 0 ? null : values.minSpend,
       p_max_participants: values.maxParticipants,
@@ -4335,7 +4360,7 @@ async function handleAdminSettingsSubmit(form) {
     const nextRecommended = Number(data?.recommended_max_participants);
     if (Number.isInteger(nextRecommended)) S.recommendedMaxParticipants = nextRecommended;
     await refresh();
-    showToast("Ajustes de la liga guardados.");
+    showToast("Liga actualizada.");
   } catch (error) {
     const message = errorMessage(error);
     if (errorNode) {
@@ -4561,6 +4586,33 @@ function openResetDialog(kind) {
         closeModal();
         await refresh();
         showToast(draft ? "Draft reiniciado. Orden nuevo sorteado." : "Torneo reiniciado. La liga nueva está en inscripción.");
+      } catch (error) {
+        closeModal();
+        showToast(errorMessage(error));
+        await refresh();
+      }
+    },
+  });
+}
+
+function openCancelLeagueDialog() {
+  if (!S.league || S.league.status !== "registration") return;
+  openConfirm({
+    title: "Cancelar la liga",
+    body: `<p><strong>${escapeHTML(S.league.name)}</strong> se archivará y dejará de ser la liga activa. Se conservan participantes, picks e historial en <code>#/archive</code>; el enlace de invitación deja de funcionar. Podrás crear otra liga en inscripción.</p><p>No se puede restaurar desde la app.</p>`,
+    confirmLabel: "Cancelar liga",
+    danger: true,
+    requireWord: "CANCELAR",
+    onConfirm: async () => {
+      try {
+        const { error } = await supabase.rpc("admin_cancel_league", {
+          p_league_id: S.league.id,
+          p_confirmation: "CANCELAR",
+        });
+        if (error) throw error;
+        closeModal();
+        await refresh();
+        showToast("Liga cancelada y archivada. Ya puedes crear otra.");
       } catch (error) {
         closeModal();
         showToast(errorMessage(error));
@@ -5247,6 +5299,8 @@ async function handleAction(action, element, event) {
     openResetDialog("draft");
   } else if (action === "reset-tournament") {
     openResetDialog("tournament");
+  } else if (action === "cancel-league") {
+    openCancelLeagueDialog();
   } else if (action === "rename-participant") {
     openRenameParticipantDialog(id);
   } else if (action === "remove-participant") {

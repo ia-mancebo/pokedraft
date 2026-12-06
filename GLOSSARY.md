@@ -71,7 +71,7 @@ _Avoid_: Oricorio-Todos
 ## Liga y draft
 
 **Liga**:
-Instancia de draft con su lista de la liga, participantes, orden y picks; solo hay una activa a la vez.
+Instancia de draft con su lista de la liga, participantes, orden y picks; solo hay una activa a la vez. Su nombre y sus ajustes se editan durante la inscripción.
 _Avoid_: sala, temporada
 
 **Presupuesto**:
@@ -85,6 +85,10 @@ _Avoid_: mínimo 0, suelo de gasto
 **Máximo recomendado**:
 Número de equipos que caben con la lista activa, el presupuesto y el mínimo; el admin puede fijar un máximo superior con aviso, pero no bajarlo por debajo de los participantes actuales.
 _Avoid_: capacidad máxima, límite técnico
+
+**Cancelar liga**:
+Archivar una liga en inscripción para liberar el hueco de la liga activa; conserva participantes, picks e historial en el archivo, cierra el enlace y no se puede restaurar desde la app.
+_Avoid_: borrar liga, eliminar liga
 
 **Inscripción**:
 Periodo anterior al draft en el que los participantes se unen, el admin ajusta la lista de la liga y las reglas, y termina al abrir el draft.
@@ -103,7 +107,7 @@ Credencial aleatoria devuelta al apuntarse que permite al participante auto-reno
 _Avoid_: token de invitación, contraseña
 
 **Admin**:
-Único usuario con cuenta de Supabase Auth que media el draft (pausa, corrige picks, edita equipos, archiva), edita la lista maestra y ajusta la lista de la liga, el presupuesto y las plazas durante la inscripción; no tiene equipo propio.
+Único usuario con cuenta de Supabase Auth que media el draft (pausa, corrige picks, edita equipos, archiva), edita la lista maestra, ajusta la lista de la liga, el presupuesto y las plazas durante la inscripción, y puede renombrar o cancelar la liga antes de abrirla; no tiene equipo propio.
 _Avoid_: organizador, moderador
 
 **Pick**:

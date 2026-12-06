@@ -102,6 +102,8 @@
       log("OK ../supabase/migrations/0006_master_list.sql");
       await execFile(db, "../supabase/migrations/0007_master_rpcs.sql");
       log("OK ../supabase/migrations/0007_master_rpcs.sql");
+      await execFile(db, "../supabase/migrations/0008_league_admin.sql");
+      log("OK ../supabase/migrations/0008_league_admin.sql");
 
       rows = await query(db, "select * from public.entries where entry_order = 296");
       assert(rows.length === 1 && rows[0].id === "meowth", "0006 no sustituyó Mew por Meowth");

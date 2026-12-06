@@ -101,12 +101,15 @@ con pestañas **Maestra** y **Liga**:
 - Las entradas con `type_sets` (Oricorio) conservan sus cuatro estilos y no
   permiten editar tipos desde la ficha.
 
-## Presupuesto y plazas
+## Liga, presupuesto y plazas
 
-Cada liga guarda `budget`, `min_spend` y `max_participants`. Los valores
+Cada liga guarda `name`, `budget`, `min_spend` y `max_participants`. Los valores
 iniciales son 100, `null` (sin mínimo) y el máximo recomendado (31 con la lista
-actual). El admin los edita al crear la liga y desde la tarjeta «Presupuesto y
-plazas» durante la inscripción; al abrir el draft quedan bloqueados.
+actual). El admin los edita al crear la liga y desde la tarjeta «Liga,
+presupuesto y plazas» durante la inscripción; al abrir el draft quedan
+bloqueados. El nombre y los ajustes se guardan en una sola transacción
+(`admin_update_league`), así que un error de capacidad no deja el nombre a
+medias.
 
 - `min_spend = null` significa sin mínimo; un 0 se normaliza a `null`. La UI
   dice «sin mínimo», nunca «0 mínimo».
@@ -118,6 +121,12 @@ plazas» durante la inscripción; al abrir el draft quedan bloqueados.
   los participantes actuales. Un cambio de presupuesto, precio o baja de entrada
   que deje a los equipos actuales sin capacidad se rechaza; `start_draft`
   revalida la capacidad antes de abrir.
+
+**Cancelar liga** (solo en inscripción) archiva la liga y libera el hueco para
+crear otra. Conserva participantes, picks e historial en `/archive`, cierra el
+enlace de invitación y pide escribir `CANCELAR`; no se puede restaurar desde la
+app. En draft o final el flujo es «Reiniciar torneo» o «Archivar liga». La RPC
+es `admin_cancel_league`.
 
 ## Despliegue
 

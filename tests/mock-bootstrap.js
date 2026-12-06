@@ -67,6 +67,8 @@
       let masterEntries = [];
       let entryHistory = [];
       let history = [];
+      let cancelled = false;
+      let leagueName = "Liga de los Martes";
       const leagueSettings = { budget: 100, min_spend: null, max_participants: 31 };
 
       const rpcResults = {};
@@ -246,7 +248,7 @@
       function leagueRow() {
         return {
           id: leagueId,
-          name: "Liga de los Martes",
+          name: leagueName,
           season: "2026 · Temporada 1",
           status: state,
           phase: "normal",
@@ -407,7 +409,7 @@
         const path = url.pathname.replace(/^\/rest\/v1\//, "");
 
         if (path === "rpc/inspect_invite") {
-          return { valid: true, league_id: leagueId, league_name: "Liga de los Martes", status: state, participants: participants.length, max_participants: leagueSettings.max_participants, min_participants: 8 };
+          return { valid: true, league_id: leagueId, league_name: leagueName, status: state, participants: participants.length, max_participants: leagueSettings.max_participants, min_participants: 8 };
         }
         if (path === "rpc/recommended_max_participants") {
           const body = bodyOf(init);
@@ -656,6 +658,77 @@
           leagueSettings.max_participants = max;
           return { league: leagueRow(), recommended_max_participants: recommended };
         }
+        if (path === "rpc/admin_update_league") {
+          if (state !== "registration" || cancelled) {
+            return settingsError("Los ajustes solo se pueden cambiar durante la inscripción.");
+          }
+          const body = bodyOf(init);
+          const name = String(body.p_name || "").trim();
+          if (!name || name.length > 100) {
+            return settingsError("La liga necesita un nombre de 1 a 100 caracteres.");
+          }
+          const budget = body.p_budget === null || body.p_budget === undefined ? leagueSettings.budget : Number(body.p_budget);
+          if (!Number.isInteger(budget) || budget <= 0) {
+            return settingsError("El presupuesto debe ser mayor que 0.");
+          }
+          const min = normalizeMin(body.p_min_spend);
+          if (min !== null && min > budget) {
+            return settingsError(`El mínimo debe estar entre 0 y el presupuesto (${budget}).`);
+          }
+          const max = body.p_max_participants === null || body.p_max_participants === undefined
+            ? leagueSettings.max_participants
+            : Number(body.p_max_participants);
+          if (!Number.isInteger(max) || max < 8 || max > 100) {
+            return settingsError("El máximo de participantes debe estar entre 8 y 100.");
+          }
+          if (max < participants.length) {
+            return settingsError(`El máximo no puede ser menor que los participantes actuales (${participants.length}).`);
+          }
+          const recommended = recommendedMax(budget, min, 10);
+          if (participants.length > recommended) {
+            return settingsError(`Con ${participants.length} participantes, la lista y el presupuesto actuales no dan capacidad (máximo recomendado: ${recommended}). Ajusta el presupuesto o la lista antes de continuar.`);
+          }
+          leagueName = name;
+          leagueSettings.budget = budget;
+          leagueSettings.min_spend = min;
+          leagueSettings.max_participants = max;
+          history.unshift({
+            id: (history[0]?.id || 0) + 1,
+            league_id: leagueId,
+            kind: "league",
+            text: "Liga actualizada",
+            detail: "Nombre y ajustes",
+            created_at: new Date().toISOString(),
+          });
+          return { league: leagueRow(), recommended_max_participants: recommended };
+        }
+        if (path === "rpc/admin_cancel_league") {
+          if (state !== "registration" || cancelled) {
+            return settingsError("Solo se cancela una liga en inscripción. En draft o final usa Reiniciar torneo o Archivar.");
+          }
+          const body = bodyOf(init);
+          if (body.p_confirmation !== "CANCELAR") {
+            return settingsError("Escribe CANCELAR para confirmar.");
+          }
+          const cancelledParticipants = participants.length;
+          const cancelledPicks = picks.length;
+          cancelled = true;
+          history.unshift({
+            id: (history[0]?.id || 0) + 1,
+            league_id: leagueId,
+            kind: "archive",
+            text: "Liga cancelada en inscripción",
+            detail: `${cancelledParticipants} participantes · ${cancelledPicks} picks`,
+            created_at: new Date().toISOString(),
+          });
+          return {
+            archived: true,
+            league_id: leagueId,
+            name: leagueName,
+            participants: cancelledParticipants,
+            picks: cancelledPicks,
+          };
+        }
         if (path === "rpc/create_league") {
           const body = bodyOf(init);
           const budget = body.p_budget === null || body.p_budget === undefined ? 100 : Number(body.p_budget);
@@ -676,12 +749,14 @@
           if (!Number.isInteger(max) || max < 8 || max > 100) {
             return settingsError("El máximo de participantes debe estar entre 8 y 100.");
           }
+          leagueName = String(body.p_name || leagueName).trim() || leagueName;
+          cancelled = false;
           leagueSettings.budget = budget;
           leagueSettings.min_spend = min;
           leagueSettings.max_participants = max;
           return {
             league_id: leagueId,
-            name: body.p_name || "Liga de los Martes",
+            name: leagueName,
             season: body.p_season || null,
             token: "demo-token-1234",
             budget,
@@ -732,7 +807,7 @@
           if (body.p_secret === "mock-secret" && participants[0]) {
             return {
               league_id: leagueId,
-              league_name: "Liga de los Martes",
+              league_name: leagueName,
               league_status: state,
               participant_id: participants[0].id,
               name: participants[0].name,
@@ -766,7 +841,7 @@
           return admin ? (objectMode ? { user_id: sessionUser.id } : [{ user_id: sessionUser.id }]) : null;
         }
         if (path === "leagues") {
-          if (noLeague) return objectMode ? null : [];
+          if (noLeague || cancelled) return objectMode ? null : [];
           return objectMode ? leagueRow() : [leagueRow()];
         }
         if (path === "entries") {

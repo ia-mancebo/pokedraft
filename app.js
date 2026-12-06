@@ -740,7 +740,7 @@ async function loadArchivedList() {
       .select("id,name,status")
       .eq("id", S.identity.leagueId)
       .maybeSingle();
-    if (!leagueResult.error && leagueResult.data) {
+    if (!leagueResult.error && leagueResult.data && leagueResult.data.status !== "archived") {
       const participants = await supabase
         .from("participants")
         .select("id,name")
@@ -1140,9 +1140,7 @@ function updateHeader() {
       if (S.identityMembership) {
         const membership = S.identityMembership;
         label = `${membership.participant.name} · tú`;
-        title = membership.league.status === "archived"
-          ? `Estás dentro de ${membership.league.name} (archivada).`
-          : `Estás dentro como ${membership.participant.name} en ${membership.league.name}.`;
+        title = `Estás dentro como ${membership.participant.name} en ${membership.league.name}.`;
       }
     } else {
       const participant = S.league
@@ -5772,10 +5770,7 @@ function bindEvents() {
   $("#identity-chip")?.addEventListener("click", () => {
     if (!S.league) {
       if (S.view === "archive" && !S.archiveId && S.identityMembership) {
-        const membership = S.identityMembership;
-        window.location.hash = membership.league.status === "archived"
-          ? `#/archive/${membership.league.id}`
-          : "#/draft";
+        window.location.hash = "#/draft";
       }
       return;
     }
